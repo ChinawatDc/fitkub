@@ -21,10 +21,10 @@ export default function HomePage() {
           เปิดแอป (LIFF)
         </Link>
         <Link
-          href="/dashboard"
+          href="/liff/admin"
           className="rounded-2xl border border-emerald-800/20 px-4 py-3 text-center text-emerald-900"
         >
-          Dashboard เว็บ
+          Admin (LIFF)
         </Link>
       </div>
     </main>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { EmptyState } from "@/components/liff/empty-state";
+import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { PageHeader } from "@/components/liff/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -31,19 +32,17 @@ export default function LiffFoodPage() {
   if (!ready) {
     return (
       <main className="flex flex-col gap-6 py-6">
-        <p className="text-stone-500">กำลังเข้าสู่ระบบ…</p>
+        <LiffInitLoading />
       </main>
     );
   }
 
   return (
     <main className="flex flex-col gap-6 py-6">
-      <PageHeader title="อาหาร" subtitle="ย้อนหลัง 7 วัน · ค่าจาก AI เป็นประมาณการ" />
+      <PageHeader title="อาหาร" subtitle="ย้อนหลัง 7 วัน · แตะแก้หรือลบมื้อที่ผิด" />
 
       {loadError && <Alert variant="error">{loadError}</Alert>}
-      {loading && items.length === 0 ? (
-        <p className="text-sm text-stone-500">กำลังโหลด…</p>
-      ) : null}
+      {loading && items.length === 0 ? <DataLoading label="กำลังโหลดรายการอาหาร…" /> : null}
 
       {items.length === 0 && !loading ? (
         <EmptyState
@@ -69,7 +68,7 @@ export default function LiffFoodPage() {
                   href={`/liff/food/${f.id}/edit`}
                   className="shrink-0 text-sm font-medium text-emerald-800 underline"
                 >
-                  แก้
+                  แก้ / ลบ
                 </Link>
               </Card>
             </li>

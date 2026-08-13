@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { PageHeader } from "@/components/liff/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,7 @@ export default function FoodEditPage() {
   const router = useRouter();
   const { ready, error, authHeaders, reLogin } = useLiff();
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   const [form, setForm] = useState({
     foodName: "",
@@ -29,28 +31,33 @@ export default function FoodEditPage() {
   useEffect(() => {
     if (!ready || !id) return;
     async function load() {
-      const res = await fetchAuthed(
-        `/api/food-logs/${id}`,
-        { headers: authHeaders() },
-        authHeaders,
-        reLogin,
-      );
-      if (!res) return;
-      const data = await res.json();
-      if (!res.ok) {
-        setMsg(data.error || "load failed");
-        return;
+      setLoading(true);
+      try {
+        const res = await fetchAuthed(
+          `/api/food-logs/${id}`,
+          { headers: authHeaders() },
+          authHeaders,
+          reLogin,
+        );
+        if (!res) return;
+        const data = await res.json();
+        if (!res.ok) {
+          setMsg(data.error || "load failed");
+          return;
+        }
+        const item = data.item;
+        setForm({
+          foodName: item.foodName || "",
+          mealType: item.mealType || "lunch",
+          calories: item.calories || "",
+          proteinG: item.proteinG || "",
+          carbsG: item.carbsG || "",
+          fatG: item.fatG || "",
+          imageUrl: item.imageUrl,
+        });
+      } finally {
+        setLoading(false);
       }
-      const item = data.item;
-      setForm({
-        foodName: item.foodName || "",
-        mealType: item.mealType || "lunch",
-        calories: item.calories || "",
-        proteinG: item.proteinG || "",
-        carbsG: item.carbsG || "",
-        fatG: item.fatG || "",
-        imageUrl: item.imageUrl,
-      });
     }
     void load();
   }, [ready, id, authHeaders, reLogin]);
@@ -88,6 +95,28 @@ export default function FoodEditPage() {
     }
   }
 
+  async function remove() {
+    if (!window.confirm("ลบมื้อนี้ออกจากระบบ? งบวันนี้จะอัปเดตตาม")) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetchAuthed(
+        `/api/food-logs/${id}`,
+        { method: "DELETE", headers: authHeaders() },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "delete failed");
+      router.push("/liff/food");
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (error) {
     return (
       <main className="flex flex-col gap-6 py-6">
@@ -98,7 +127,14 @@ export default function FoodEditPage() {
   if (!ready) {
     return (
       <main className="flex flex-col gap-6 py-6">
-        <p className="text-stone-500">กำลังเข้าสู่ระบบ…</p>
+        <LiffInitLoading />
+      </main>
+    );
+  }
+  if (loading) {
+    return (
+      <main className="flex flex-col gap-6 py-6">
+        <DataLoading label="กำลังโหลดมื้ออาหาร…" />
       </main>
     );
   }
@@ -173,8 +209,17 @@ export default function FoodEditPage() {
         <Button disabled={busy} onClick={() => void save()}>
           {busy ? "กำลังบันทึก…" : "บันทึกและยืนยัน"}
         </Button>
-        <Button type="button" variant="secondary" onClick={() => router.push("/liff/food")}>
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => router.push("/liff/food")}>
           ยกเลิก
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={busy}
+          className="border-red-200 text-red-800"
+          onClick={() => void remove()}
+        >
+          {busy ? "กำลังลบ…" : "ลบมื้อนี้"}
         </Button>
         {msg && <p className="text-sm text-stone-800">{msg}</p>}
       </div>

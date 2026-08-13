@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PageHeader } from "@/components/liff/page-header";
+import { LiffInitLoading } from "@/components/liff/page-loading";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { fetchAuthed } from "@/lib/liff/fetch-authed";
@@ -55,7 +56,7 @@ export default function VerifyPage() {
 
       {!groupId && <Alert variant="error">ไม่พบ group_id ในลิงก์</Alert>}
       {error && <Alert variant="error">{error}</Alert>}
-      {!ready && !error && <p className="text-stone-500">กำลังเข้าสู่ระบบ LINE…</p>}
+      {!ready && !error && <LiffInitLoading />}
 
       {ready && (
         <div className="flex flex-col gap-4">

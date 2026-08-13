@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/liff/empty-state";
+import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { PageHeader } from "@/components/liff/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -175,7 +176,7 @@ export default function LiffProfilePage() {
   if (!ready) {
     return (
       <main className="flex flex-col gap-6 py-6">
-        <p className="text-stone-500">กำลังเข้าสู่ระบบ…</p>
+        <LiffInitLoading />
       </main>
     );
   }
@@ -189,9 +190,7 @@ export default function LiffProfilePage() {
 
       {loadError && <Alert variant="error">{loadError}</Alert>}
       {habitMsg && <Alert variant="info">{habitMsg}</Alert>}
-      {loading ? (
-        <p className="text-sm text-stone-500">กำลังโหลดโปรไฟล์…</p>
-      ) : null}
+      {loading ? <DataLoading label="กำลังโหลดโปรไฟล์…" /> : null}
 
       {!loading && !profile ? (
         <EmptyState

@@ -2,6 +2,7 @@
 
 import { useMemo, useEffect, useState } from "react";
 import { PageHeader } from "@/components/liff/page-header";
+import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -255,9 +256,11 @@ export default function OnboardingPage() {
   if (!ready || profileLoading) {
     return (
       <main className="flex flex-col gap-6 py-6">
-        <p className="text-stone-500">
-          {!ready ? "กำลังเข้าสู่ระบบ LINE…" : "กำลังโหลดโปรไฟล์…"}
-        </p>
+        {!ready ? (
+          <LiffInitLoading />
+        ) : (
+          <DataLoading label="กำลังโหลดโปรไฟล์…" />
+        )}
       </main>
     );
   }

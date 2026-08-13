@@ -1,6 +1,7 @@
 "use client";
 
 import { EmptyState } from "@/components/liff/empty-state";
+import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { PageHeader } from "@/components/liff/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -22,7 +23,7 @@ export default function LiffWeightPage() {
   if (!ready) {
     return (
       <main className="flex flex-col gap-6 py-6">
-        <p className="text-stone-500">กำลังเข้าสู่ระบบ…</p>
+        <LiffInitLoading />
       </main>
     );
   }
@@ -39,9 +40,7 @@ export default function LiffWeightPage() {
       <PageHeader title="น้ำหนัก" subtitle="บันทึกด้วยคำสั่ง /น้ำหนัก ในกลุ่ม LINE" />
 
       {loadError && <Alert variant="error">{loadError}</Alert>}
-      {loading && items.length === 0 ? (
-        <p className="text-sm text-stone-500">กำลังโหลด…</p>
-      ) : null}
+      {loading && items.length === 0 ? <DataLoading label="กำลังโหลดน้ำหนัก…" /> : null}
 
       {items.length === 0 && !loading ? (
         <EmptyState

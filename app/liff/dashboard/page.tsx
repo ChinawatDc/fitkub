@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { EmptyState } from "@/components/liff/empty-state";
+import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { PageHeader } from "@/components/liff/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -31,7 +32,7 @@ export default function LiffDashboardPage() {
   if (!ready) {
     return (
       <main className="flex flex-col gap-6 py-6">
-        <p className="text-stone-500">กำลังเข้าสู่ระบบ…</p>
+        <LiffInitLoading />
       </main>
     );
   }
@@ -48,7 +49,7 @@ export default function LiffDashboardPage() {
       {loadError && <Alert variant="error">{loadError}</Alert>}
 
       {loading && !summary ? (
-        <p className="text-sm text-stone-500">กำลังโหลดสรุปวันนี้…</p>
+        <DataLoading label="กำลังโหลดสรุปวันนี้…" />
       ) : (
         <Card className="anim-in flex flex-col gap-4 border-0 bg-[var(--foam)]">
           <div className="flex flex-col gap-1">

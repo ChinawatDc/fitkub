@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 function showBottomNav(pathname: string) {
   if (pathname.startsWith("/liff/verify")) return false;
   if (pathname.startsWith("/liff/onboarding")) return false;
+  if (pathname.startsWith("/liff/admin")) return false;
   if (/^\/liff\/food\/[^/]+\/edit/.test(pathname)) return false;
   return true;
 }

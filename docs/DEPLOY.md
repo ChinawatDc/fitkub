@@ -17,7 +17,8 @@
 - [ ] สร้าง LINE Login channel + LIFF app (ขนาด Full) endpoint: `https://<app>/liff/dashboard`
 - [ ] ตั้ง `LIFF_ID` + `NEXT_PUBLIC_LIFF_ID` ให้ตรงกัน
 - [ ] ใส่ `LINE_LOGIN_CHANNEL_ID` = Channel ID ของ LINE Login
-- [ ] อนุญาต path: `/liff/verify`, `/liff/onboarding`, `/liff/dashboard`, `/liff/food`, `/liff/weight`, `/liff/profile`, `/liff/food/*/edit`
+- [ ] อนุญาต path: `/liff/verify`, `/liff/onboarding`, `/liff/dashboard`, `/liff/food`, `/liff/weight`, `/liff/profile`, `/liff/food/*/edit`, **`/liff/admin`**
+- [ ] อย่า login ที่ `/dashboard` (LINE 400 invalid url) — Admin ใช้ `/liff/admin`; `/dashboard` redirect ไปที่นั่นแล้ว
 
 ## 3) Vercel
 ```bash
@@ -52,10 +53,11 @@ npm run db:push
 - [ ] เชิญบอทกลุ่มอื่นแล้วไม่กดยืนยัน → บอทออกเองภายใน ~15 นาที
 - [ ] ส่งรูปอาหาร ≥3 ครั้ง → ได้ข้อความประมาณการ + ลิงก์แก้
 - [ ] แก้ค่าใน `/liff/food/[id]/edit` สำเร็จ
-- [ ] ยิง cron จาก Admin `/dashboard` หรือ: `curl -H "Authorization: Bearer $CRON_SECRET" https://<app>/api/cron/daily-plan`
+- [ ] ยิง cron จาก Admin `/liff/admin` หรือ: `curl -H "Authorization: Bearer $CRON_SECRET" https://<app>/api/cron/daily-plan`
 - [ ] `/น้ำหนัก 65.5` และ `/สรุปวันนี้` ในกลุ่ม
 - [ ] เปิด `/liff/dashboard` เห็นสรุป
-- [ ] เปิด `/dashboard` ด้วย LINE admin → เห็นข้อมูล; LINE อื่นเข้าไม่ได้
+- [ ] เปิด `/liff/admin` ด้วย LINE admin → เห็นข้อมูล; LINE อื่นเข้าไม่ได้
+- [ ] `/dashboard` redirect ไป `/liff/admin` (ไม่ login ที่ path `/dashboard`)
 - [ ] ยืนยันว่า R2 object ไม่เปิด public โดยตรง
 
 ## 6) Go-live กับคู่

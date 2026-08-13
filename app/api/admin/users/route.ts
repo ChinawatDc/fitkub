@@ -14,13 +14,14 @@ export async function GET(req: Request) {
     throw r;
   }
 
+  const q = new URL(req.url).searchParams.get("q")?.trim().toLowerCase() || "";
   const db = getDb();
   const allUsers = await db.query.users.findMany({
     orderBy: [desc(users.createdAt)],
     limit: 100,
   });
 
-  const items = await Promise.all(
+  let items = await Promise.all(
     allUsers.map(async (u) => {
       const profile = await db.query.userProfiles.findFirst({
         where: eq(userProfiles.userId, u.id),
@@ -36,6 +37,14 @@ export async function GET(req: Request) {
       };
     }),
   );
+
+  if (q) {
+    items = items.filter(
+      (u) =>
+        (u.displayName || "").toLowerCase().includes(q) ||
+        u.lineUserId.toLowerCase().includes(q),
+    );
+  }
 
   return NextResponse.json({ items });
 }

@@ -18,10 +18,25 @@ export async function POST(req: Request) {
     throw r;
   }
 
-  const body = (await req.json()) as { job?: string };
+  const body = (await req.json()) as { job?: string; userId?: string };
   if (body.job === "verify-expiry") {
     const result = await expireUnverifiedGroups();
     return NextResponse.json({ ok: true, job: body.job, ...result });
+  }
+
+  if (body.job === "daily-plan-user") {
+    if (!body.userId) {
+      return NextResponse.json({ error: "userId required" }, { status: 400 });
+    }
+    try {
+      const result = await generateAndPushDailyPlanForUser(body.userId);
+      return NextResponse.json({ ok: true, job: body.job, result });
+    } catch (e) {
+      return NextResponse.json(
+        { error: e instanceof Error ? e.message : "failed" },
+        { status: 400 },
+      );
+    }
   }
 
   if (body.job === "daily-plan") {

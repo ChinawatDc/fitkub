@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { foodLogs } from "@/lib/db/schema";
+import { deleteFoodLog } from "@/lib/food/delete-log";
 import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
 import { getPresignedGetUrl } from "@/lib/r2/client";
 
@@ -61,6 +62,22 @@ export async function PATCH(req: Request, { params }: Params) {
       .returning();
 
     return NextResponse.json({ ok: true, item: updated });
+  } catch (e) {
+    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : "failed" },
+      { status: 400 },
+    );
+  }
+}
+
+export async function DELETE(req: Request, { params }: Params) {
+  try {
+    const { user } = await requireLineUser(req);
+    const { id } = await params;
+    const ok = await deleteFoodLog({ foodLogId: id, ownerUserId: user.id });
+    if (!ok) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return NextResponse.json({ ok: true });
   } catch (e) {
     if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
     return NextResponse.json(

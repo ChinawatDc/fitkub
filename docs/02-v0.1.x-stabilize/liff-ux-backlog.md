@@ -18,6 +18,9 @@
 | UX-07 | A | LINE buttons | Buttons template เรียบ | Flex Message มิ้นต์ | ทำแล้ว — [cute-ui-thai-date-flex.md](./cute-ui-thai-date-flex.md) |
 | UX-08 | A | ทั้งระบบ | วันที่เป็น ISO ค.ศ. | แสดง `dd/mm/yyyy` พ.ศ. | ทำแล้ว — [adr-001](./adr-001-thai-date-iso.md) |
 | UX-09 | B | LIFF/admin | ดู functional เกินไป | soft mint + foam/peach | ทำแล้ว (V0.1.x polish) |
+| UX-10 | A | ทุกหน้า | ว่างเงียบตอนโหลด คิดว่าระบบค้าง | skeleton `PageLoading` | ทำแล้ว |
+| UX-11 | A | อาหาร | ลบมื้อผิดไม่ได้ | DELETE + ปุ่มลบใน edit | ทำแล้ว |
+| UX-12 | A | Admin | `/dashboard` LINE 400 | ย้าย `/liff/admin` | ทำแล้ว |
 
 ## Constraints
 - Mobile-first ใน LINE

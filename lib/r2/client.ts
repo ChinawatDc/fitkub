@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -32,6 +33,16 @@ export async function uploadPrivateObject(
     }),
   );
   return key;
+}
+
+export async function deletePrivateObject(key: string) {
+  const client = getR2Client();
+  await client.send(
+    new DeleteObjectCommand({
+      Bucket: env.r2BucketName,
+      Key: key,
+    }),
+  );
 }
 
 export async function getPresignedGetUrl(key: string, expiresIn = 3600) {
