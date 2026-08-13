@@ -129,7 +129,7 @@ function bubble(
   title: string,
   body: string,
   actions: FlexUriAction[],
-  kicker = "ฟิตกับ",
+  kicker = "ฟิตครับ",
 ): LineFlexMessage {
   return {
     type: "flex",
@@ -324,7 +324,7 @@ export function dailyPlanFlexMessage(input: {
     contents: {
       type: "bubble",
       size: "mega",
-      header: header("ฟิตกับ", "แผนวันนี้"),
+      header: header("ฟิตครับ", "แผนวันนี้"),
       body: {
         type: "box",
         layout: "vertical",
@@ -421,7 +421,7 @@ export function foodAnalysisFlexMessage(input: {
   const bubbleContents: FlexBubble = {
     type: "bubble",
     size: "mega",
-    header: header("ฟิตกับ", "ผลวิเคราะห์อาหาร"),
+    header: header("ฟิตครับ", "ผลวิเคราะห์อาหาร"),
     body: {
       type: "box",
       layout: "vertical",

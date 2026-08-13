@@ -16,7 +16,7 @@ const display = Mali({
 });
 
 export const metadata: Metadata = {
-  title: "FitKub — ฟิตกับ",
+  title: "FitKub — ฟิตครับ",
   description: "วางแผนลดน้ำหนักและโภชนาการผ่าน LINE",
 };
 

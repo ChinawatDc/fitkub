@@ -111,7 +111,7 @@ export async function POST(req: Request) {
           : "Weight: n/a",
         `Habit days: ${habitDays}`,
         `Generated: ${generatedAtLabel}`,
-        locale === "th" ? "ฟิตกับ" : "FitKub",
+        locale === "th" ? "ฟิตครับ" : "FitKub",
       ].join("\n");
       const key = `${base}.txt`;
       await uploadPrivateObject(key, Buffer.from(report, "utf8"), "text/plain; charset=utf-8");

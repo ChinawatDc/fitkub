@@ -142,7 +142,7 @@ export function MonthlyReportDocument({ data }: { data: MonthlyReportData }) {
           <Text style={styles.footerText}>
             {data.generatedAtLabel}
             {"\n"}
-            {t(data.locale, "ฟิตกับ", "FitKub")}
+            {t(data.locale, "ฟิตครับ", "FitKub")}
           </Text>
         </View>
       </Page>
