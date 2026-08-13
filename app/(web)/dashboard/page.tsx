@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { fetchAuthed, isLineTokenExpiredPayload } from "@/lib/liff/fetch-authed";
 import { useLiff } from "@/lib/line/liff";
 
 type Overview = {
@@ -53,7 +54,7 @@ function statusBadge(status: string) {
 }
 
 export default function AdminDashboardPage() {
-  const { ready, error, profile, authHeaders } = useLiff();
+  const { ready, error, profile, authHeaders, reLogin } = useLiff();
   const [forbidden, setForbidden] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -66,21 +67,26 @@ export default function AdminDashboardPage() {
   const load = useCallback(async () => {
     setLoadError(null);
     setForbidden(false);
-    const headers = authHeaders();
-    const [o, g, u, f] = await Promise.all([
-      fetch("/api/admin/overview", { headers }),
-      fetch("/api/admin/groups", { headers }),
-      fetch("/api/admin/users", { headers }),
-      fetch("/api/admin/food-logs", { headers }),
-    ]);
-    if (o.status === 403 || g.status === 403) {
+    const o = await fetchAuthed("/api/admin/overview", {}, authHeaders, reLogin);
+    if (!o) return;
+    if (o.status === 403) {
       setForbidden(true);
       return;
     }
     if (!o.ok) {
       const data = await o.json().catch(() => ({}));
-      throw new Error(data.error || `overview ${o.status}`);
+      if (isLineTokenExpiredPayload(data)) {
+        reLogin();
+        return;
+      }
+      throw new Error((data as { error?: string }).error || `overview ${o.status}`);
     }
+    const [g, u, f] = await Promise.all([
+      fetchAuthed("/api/admin/groups", {}, authHeaders, reLogin),
+      fetchAuthed("/api/admin/users", {}, authHeaders, reLogin),
+      fetchAuthed("/api/admin/food-logs", {}, authHeaders, reLogin),
+    ]);
+    if (!g || !u || !f) return;
     const oData = await o.json();
     const gData = await g.json();
     const uData = await u.json();
@@ -89,7 +95,7 @@ export default function AdminDashboardPage() {
     setGroups(gData.items || []);
     setUsers(uData.items || []);
     setFoods(fData.items || []);
-  }, [authHeaders]);
+  }, [authHeaders, reLogin]);
 
   useEffect(() => {
     if (!ready) return;
@@ -100,11 +106,17 @@ export default function AdminDashboardPage() {
     setBusy(true);
     setCronMsg(null);
     try {
-      const res = await fetch("/api/admin/cron", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ job }),
-      });
+      const res = await fetchAuthed(
+        "/api/admin/cron",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: JSON.stringify({ job }),
+        },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "cron failed");
       setCronMsg(`${job} เสร็จแล้ว`);

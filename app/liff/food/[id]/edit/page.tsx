@@ -7,12 +7,13 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/field";
+import { fetchAuthed } from "@/lib/liff/fetch-authed";
 import { useLiff } from "@/lib/line/liff";
 
 export default function FoodEditPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { ready, error, authHeaders } = useLiff();
+  const { ready, error, authHeaders, reLogin } = useLiff();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -28,7 +29,13 @@ export default function FoodEditPage() {
   useEffect(() => {
     if (!ready || !id) return;
     async function load() {
-      const res = await fetch(`/api/food-logs/${id}`, { headers: authHeaders() });
+      const res = await fetchAuthed(
+        `/api/food-logs/${id}`,
+        { headers: authHeaders() },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
       const data = await res.json();
       if (!res.ok) {
         setMsg(data.error || "load failed");
@@ -46,24 +53,30 @@ export default function FoodEditPage() {
       });
     }
     void load();
-  }, [ready, id, authHeaders]);
+  }, [ready, id, authHeaders, reLogin]);
 
   async function save() {
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch(`/api/food-logs/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({
-          foodName: form.foodName,
-          mealType: form.mealType,
-          calories: Number(form.calories),
-          proteinG: Number(form.proteinG),
-          carbsG: Number(form.carbsG),
-          fatG: Number(form.fatG),
-        }),
-      });
+      const res = await fetchAuthed(
+        `/api/food-logs/${id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: JSON.stringify({
+            foodName: form.foodName,
+            mealType: form.mealType,
+            calories: Number(form.calories),
+            proteinG: Number(form.proteinG),
+            carbsG: Number(form.carbsG),
+            fatG: Number(form.fatG),
+          }),
+        },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "save failed");
       setMsg("บันทึกแล้ว (ยืนยันค่าแล้ว)");

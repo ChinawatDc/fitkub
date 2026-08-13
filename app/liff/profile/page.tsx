@@ -45,16 +45,18 @@ export default function LiffProfilePage() {
       <PageHeader title="ฉัน" subtitle={lineProfile?.displayName} />
 
       {loadError && <Alert variant="error">{loadError}</Alert>}
-      {loading && !profile ? (
+      {loading ? (
         <p className="text-sm text-stone-500">กำลังโหลดโปรไฟล์…</p>
       ) : null}
 
-      {!profile && !loading ? (
+      {!loading && !profile ? (
         <EmptyState
           title="ยังไม่ได้ตั้งโปรไฟล์"
           description="กรอกส่วนสูง น้ำหนัก และเป้าหมายเพื่อคำนวณงบแคล"
         />
-      ) : profile ? (
+      ) : null}
+
+      {!loading && profile ? (
         <Card className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
             <CardTitle>เป้าหมาย</CardTitle>
@@ -93,9 +95,15 @@ export default function LiffProfilePage() {
         </Card>
       ) : null}
 
-      <Link href="/liff/onboarding" className="block">
-        <Button type="button">{completed ? "แก้ไขโปรไฟล์" : "ตั้งค่าโปรไฟล์"}</Button>
-      </Link>
+      {!loading ? (
+        <Link href="/liff/onboarding" className="block">
+          <Button type="button">{completed ? "แก้ไขโปรไฟล์" : "ตั้งค่าโปรไฟล์"}</Button>
+        </Link>
+      ) : (
+        <Button type="button" disabled>
+          กำลังโหลด…
+        </Button>
+      )}
     </main>
   );
 }

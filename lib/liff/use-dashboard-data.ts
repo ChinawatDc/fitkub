@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { fetchAuthed } from "@/lib/liff/fetch-authed";
 import { useLiff } from "@/lib/line/liff";
 
 export type DashboardSummary = {
@@ -36,13 +37,8 @@ export type ProfileData = {
   onboardingCompleted?: boolean | null;
 };
 
-export function useLiffAuthGate() {
-  const liff = useLiff();
-  return liff;
-}
-
 export function useDashboardSummary() {
-  const { ready, authHeaders } = useLiff();
+  const { ready, authHeaders, reLogin } = useLiff();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,7 +49,13 @@ export function useDashboardSummary() {
     async function load() {
       setLoading(true);
       try {
-        const res = await fetch("/api/dashboard/summary", { headers: authHeaders() });
+        const res = await fetchAuthed(
+          "/api/dashboard/summary",
+          { headers: authHeaders() },
+          authHeaders,
+          reLogin,
+        );
+        if (!res) return;
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "load failed");
         if (!cancelled) setSummary(data);
@@ -67,13 +69,13 @@ export function useDashboardSummary() {
     return () => {
       cancelled = true;
     };
-  }, [ready, authHeaders]);
+  }, [ready, authHeaders, reLogin]);
 
   return { summary, error, loading };
 }
 
 export function useFoodLogs(days = 7) {
-  const { ready, authHeaders } = useLiff();
+  const { ready, authHeaders, reLogin } = useLiff();
   const [items, setItems] = useState<FoodItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -84,7 +86,13 @@ export function useFoodLogs(days = 7) {
     async function load() {
       setLoading(true);
       try {
-        const res = await fetch(`/api/food-logs?days=${days}`, { headers: authHeaders() });
+        const res = await fetchAuthed(
+          `/api/food-logs?days=${days}`,
+          { headers: authHeaders() },
+          authHeaders,
+          reLogin,
+        );
+        if (!res) return;
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "load failed");
         if (!cancelled) setItems(data.items || []);
@@ -98,13 +106,13 @@ export function useFoodLogs(days = 7) {
     return () => {
       cancelled = true;
     };
-  }, [ready, authHeaders, days]);
+  }, [ready, authHeaders, days, reLogin]);
 
   return { items, error, loading };
 }
 
 export function useWeightLogs() {
-  const { ready, authHeaders } = useLiff();
+  const { ready, authHeaders, reLogin } = useLiff();
   const [items, setItems] = useState<WeightItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -115,7 +123,13 @@ export function useWeightLogs() {
     async function load() {
       setLoading(true);
       try {
-        const res = await fetch("/api/weight-logs", { headers: authHeaders() });
+        const res = await fetchAuthed(
+          "/api/weight-logs",
+          { headers: authHeaders() },
+          authHeaders,
+          reLogin,
+        );
+        if (!res) return;
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "load failed");
         if (!cancelled) setItems(data.items || []);
@@ -129,13 +143,13 @@ export function useWeightLogs() {
     return () => {
       cancelled = true;
     };
-  }, [ready, authHeaders]);
+  }, [ready, authHeaders, reLogin]);
 
   return { items, error, loading };
 }
 
 export function useProfile() {
-  const { ready, authHeaders } = useLiff();
+  const { ready, authHeaders, reLogin } = useLiff();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -144,7 +158,13 @@ export function useProfile() {
     if (!ready) return;
     setLoading(true);
     try {
-      const res = await fetch("/api/profile", { headers: authHeaders() });
+      const res = await fetchAuthed(
+        "/api/profile",
+        { headers: authHeaders() },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "load failed");
       setProfile(data.profile ?? null);
@@ -154,7 +174,7 @@ export function useProfile() {
     } finally {
       setLoading(false);
     }
-  }, [ready, authHeaders]);
+  }, [ready, authHeaders, reLogin]);
 
   useEffect(() => {
     if (!ready) return;

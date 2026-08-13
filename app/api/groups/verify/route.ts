@@ -2,17 +2,12 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { groupMembers, lineGroups } from "@/lib/db/schema";
-import { getBearerToken, verifyLineIdToken } from "@/lib/line/auth";
+import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
 import { groupReadyButtonsMessage, pushMessage } from "@/lib/line/client";
-import { upsertUserByLineId } from "@/lib/users";
 
 export async function POST(req: Request) {
   try {
-    const token = getBearerToken(req);
-    if (!token) {
-      return NextResponse.json({ error: "Missing Authorization" }, { status: 401 });
-    }
-    const id = await verifyLineIdToken(token);
+    const { user } = await requireLineUser(req);
     const body = (await req.json()) as { groupId?: string };
     if (!body.groupId) {
       return NextResponse.json({ error: "groupId required" }, { status: 400 });
@@ -35,12 +30,6 @@ export async function POST(req: Request) {
     ) {
       return NextResponse.json({ error: "Verification expired" }, { status: 400 });
     }
-
-    const user = await upsertUserByLineId({
-      lineUserId: id.sub,
-      displayName: id.name,
-      pictureUrl: id.picture,
-    });
 
     const wasPending = group.status !== "active";
 
@@ -79,6 +68,7 @@ export async function POST(req: Request) {
       onboardingPath: "/liff/onboarding",
     });
   } catch (e) {
+    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "verify failed" },
       { status: 401 },

@@ -2,22 +2,14 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { foodLogs } from "@/lib/db/schema";
-import { getBearerToken, verifyLineIdToken } from "@/lib/line/auth";
+import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
 import { getPresignedGetUrl } from "@/lib/r2/client";
-import { upsertUserByLineId } from "@/lib/users";
-
-async function authedUser(req: Request) {
-  const token = getBearerToken(req);
-  if (!token) throw new Error("Unauthorized");
-  const id = await verifyLineIdToken(token);
-  return upsertUserByLineId({ lineUserId: id.sub, displayName: id.name, pictureUrl: id.picture });
-}
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(req: Request, { params }: Params) {
   try {
-    const user = await authedUser(req);
+    const { user } = await requireLineUser(req);
     const { id } = await params;
     const db = getDb();
     const row = await db.query.foodLogs.findFirst({
@@ -31,16 +23,13 @@ export async function GET(req: Request, { params }: Params) {
       },
     });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "failed" },
-      { status: 401 },
-    );
+    return lineAuthErrorResponse(e);
   }
 }
 
 export async function PATCH(req: Request, { params }: Params) {
   try {
-    const user = await authedUser(req);
+    const { user } = await requireLineUser(req);
     const { id } = await params;
     const body = (await req.json()) as {
       foodName?: string;
@@ -73,6 +62,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
     return NextResponse.json({ ok: true, item: updated });
   } catch (e) {
+    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "failed" },
       { status: 400 },

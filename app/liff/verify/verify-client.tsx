@@ -5,12 +5,13 @@ import { useState } from "react";
 import { PageHeader } from "@/components/liff/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { fetchAuthed } from "@/lib/liff/fetch-authed";
 import { useLiff } from "@/lib/line/liff";
 
 export default function VerifyPage() {
   const params = useSearchParams();
   const groupId = params.get("group_id");
-  const { ready, error, profile, authHeaders } = useLiff();
+  const { ready, error, profile, authHeaders, reLogin } = useLiff();
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -19,14 +20,20 @@ export default function VerifyPage() {
     setBusy(true);
     setStatus(null);
     try {
-      const res = await fetch("/api/groups/verify", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...authHeaders(),
+      const res = await fetchAuthed(
+        "/api/groups/verify",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...authHeaders(),
+          },
+          body: JSON.stringify({ groupId }),
         },
-        body: JSON.stringify({ groupId }),
-      });
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "verify failed");
       setStatus("ยืนยันกลุ่มสำเร็จ! ไปตั้งค่าโปรไฟล์ต่อได้เลย");

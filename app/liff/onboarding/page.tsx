@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/liff/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/field";
 import { Progress } from "@/components/ui/progress";
+import { fetchAuthed } from "@/lib/liff/fetch-authed";
 import { useLiff } from "@/lib/line/liff";
 
 const activityLabel: Record<string, string> = {
@@ -23,41 +24,95 @@ const genderLabel: Record<string, string> = {
   other: "อื่นๆ",
 };
 
+const emptyForm = {
+  birthDate: "1995-01-01",
+  gender: "female",
+  heightCm: "160",
+  currentWeightKg: "60",
+  startingWeightKg: "60",
+  targetWeightKg: "55",
+  targetDate: "",
+  activityLevel: "light",
+};
+
 export default function OnboardingPage() {
-  const { ready, error, authHeaders, profile } = useLiff();
+  const { ready, error, authHeaders, profile, reLogin } = useLiff();
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [editing, setEditing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    birthDate: "1995-01-01",
-    gender: "female",
-    heightCm: "160",
-    currentWeightKg: "60",
-    startingWeightKg: "60",
-    targetWeightKg: "55",
-    targetDate: "",
-    activityLevel: "light",
-  });
+  const [form, setForm] = useState(emptyForm);
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    async function load() {
+      setProfileLoading(true);
+      try {
+        const res = await fetchAuthed(
+          "/api/profile",
+          { headers: authHeaders() },
+          authHeaders,
+          reLogin,
+        );
+        if (!res) return;
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "load failed");
+        const p = data.profile;
+        if (!cancelled && p) {
+          setEditing(true);
+          setForm({
+            birthDate: p.birthDate || emptyForm.birthDate,
+            gender: p.gender || emptyForm.gender,
+            heightCm: p.heightCm != null ? String(p.heightCm) : emptyForm.heightCm,
+            currentWeightKg:
+              p.currentWeightKg != null ? String(p.currentWeightKg) : emptyForm.currentWeightKg,
+            startingWeightKg:
+              p.startingWeightKg != null ? String(p.startingWeightKg) : emptyForm.startingWeightKg,
+            targetWeightKg:
+              p.targetWeightKg != null ? String(p.targetWeightKg) : emptyForm.targetWeightKg,
+            targetDate: p.targetDate || "",
+            activityLevel: p.activityLevel || emptyForm.activityLevel,
+          });
+        }
+      } catch (e) {
+        if (!cancelled) setMsg(e instanceof Error ? e.message : "load failed");
+      } finally {
+        if (!cancelled) setProfileLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, authHeaders, reLogin]);
 
   async function submit() {
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch("/api/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({
-          birthDate: form.birthDate,
-          gender: form.gender,
-          heightCm: Number(form.heightCm),
-          currentWeightKg: Number(form.currentWeightKg),
-          startingWeightKg: Number(form.startingWeightKg),
-          targetWeightKg: Number(form.targetWeightKg),
-          targetDate: form.targetDate || null,
-          activityLevel: form.activityLevel,
-          complete: true,
-        }),
-      });
+      const res = await fetchAuthed(
+        "/api/profile",
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: JSON.stringify({
+            birthDate: form.birthDate,
+            gender: form.gender,
+            heightCm: Number(form.heightCm),
+            currentWeightKg: Number(form.currentWeightKg),
+            startingWeightKg: Number(form.startingWeightKg),
+            targetWeightKg: Number(form.targetWeightKg),
+            targetDate: form.targetDate || null,
+            activityLevel: form.activityLevel,
+            complete: true,
+          }),
+        },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "save failed");
       setMsg("บันทึกโปรไฟล์แล้ว");
@@ -76,10 +131,12 @@ export default function OnboardingPage() {
       </main>
     );
   }
-  if (!ready) {
+  if (!ready || profileLoading) {
     return (
       <main className="flex flex-col gap-6 py-6">
-        <p className="text-stone-500">กำลังเข้าสู่ระบบ LINE…</p>
+        <p className="text-stone-500">
+          {!ready ? "กำลังเข้าสู่ระบบ LINE…" : "กำลังโหลดโปรไฟล์…"}
+        </p>
       </main>
     );
   }
@@ -90,7 +147,7 @@ export default function OnboardingPage() {
   return (
     <main className="flex flex-col gap-6 py-6">
       <PageHeader
-        title="ตั้งค่าโปรไฟล์"
+        title={editing ? "แก้ไขโปรไฟล์" : "ตั้งค่าโปรไฟล์"}
         subtitle={`สวัสดี ${profile?.displayName ?? ""} · ขั้นตอน ${step + 1}/3 ${stepTitles[step]}`}
       />
       <Progress value={stepPct} />
@@ -201,7 +258,7 @@ export default function OnboardingPage() {
           </Button>
         ) : (
           <Button type="button" disabled={busy} onClick={() => void submit()}>
-            {busy ? "กำลังบันทึก…" : "บันทึกและเริ่มใช้"}
+            {busy ? "กำลังบันทึก…" : editing ? "บันทึกการแก้ไข" : "บันทึกและเริ่มใช้"}
           </Button>
         )}
         {step > 0 ? (

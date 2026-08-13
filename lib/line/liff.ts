@@ -8,12 +8,38 @@ declare global {
       init: (config: { liffId: string }) => Promise<void>;
       isLoggedIn: () => boolean;
       login: (config?: { redirectUri?: string }) => void;
+      logout: () => void;
       getIDToken: () => string | null;
       getProfile: () => Promise<{ userId: string; displayName: string; pictureUrl?: string }>;
       isInClient: () => boolean;
       ready: Promise<void>;
     };
   }
+}
+
+export function isJwtExpired(token: string, skewSec = 60): boolean {
+  try {
+    const part = token.split(".")[1];
+    if (!part) return true;
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/"));
+    const payload = JSON.parse(json) as { exp?: number };
+    if (typeof payload.exp !== "number") return true;
+    return payload.exp * 1000 < Date.now() + skewSec * 1000;
+  } catch {
+    return true;
+  }
+}
+
+function reLoginNow() {
+  if (!window.liff) return;
+  try {
+    if (window.liff.isLoggedIn()) {
+      window.liff.logout();
+    }
+  } catch {
+    /* ignore */
+  }
+  window.liff.login({ redirectUri: window.location.href });
 }
 
 export function useLiff() {
@@ -25,6 +51,10 @@ export function useLiff() {
     displayName: string;
     pictureUrl?: string;
   } | null>(null);
+
+  const reLogin = useCallback(() => {
+    reLoginNow();
+  }, []);
 
   useEffect(() => {
     const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
@@ -52,6 +82,10 @@ export function useLiff() {
           return;
         }
         const token = window.liff!.getIDToken();
+        if (!token || isJwtExpired(token)) {
+          reLoginNow();
+          return;
+        }
         const p = await window.liff!.getProfile();
         if (!cancelled) {
           setIdToken(token);
@@ -70,9 +104,14 @@ export function useLiff() {
   }, []);
 
   const authHeaders = useCallback((): Record<string, string> => {
-    if (!idToken) return {};
-    return { Authorization: `Bearer ${idToken}` };
-  }, [idToken]);
+    const token = window.liff?.getIDToken() ?? null;
+    if (!token) return {};
+    if (isJwtExpired(token)) {
+      reLoginNow();
+      return {};
+    }
+    return { Authorization: `Bearer ${token}` };
+  }, []);
 
-  return { ready, error, idToken, profile, authHeaders };
+  return { ready, error, idToken, profile, authHeaders, reLogin };
 }

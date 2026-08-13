@@ -2,21 +2,13 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { dailyPlans, foodLogs } from "@/lib/db/schema";
-import { getBearerToken, verifyLineIdToken } from "@/lib/line/auth";
+import { lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
 import { sumCaloriesToday } from "@/lib/nutrition/plans";
-import { upsertUserByLineId } from "@/lib/users";
 import { bangkokDateString } from "@/lib/utils";
-
-async function authedUser(req: Request) {
-  const token = getBearerToken(req);
-  if (!token) throw new Error("Unauthorized");
-  const id = await verifyLineIdToken(token);
-  return upsertUserByLineId({ lineUserId: id.sub, displayName: id.name, pictureUrl: id.picture });
-}
 
 export async function GET(req: Request) {
   try {
-    const user = await authedUser(req);
+    const { user } = await requireLineUser(req);
     const db = getDb();
     const planDate = bangkokDateString();
     const plan = await db.query.dailyPlans.findFirst({
@@ -34,9 +26,6 @@ export async function GET(req: Request) {
       recentFoodCount: recentFood.length,
     });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "failed" },
-      { status: 401 },
-    );
+    return lineAuthErrorResponse(e);
   }
 }
