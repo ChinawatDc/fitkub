@@ -2,7 +2,8 @@
 
 > สำหรับ **Cursor / coding agent**: อ่านไฟล์นี้ไฟล์เดียวแล้วทำทีละขั้น P0 → P1 → P2  
 > อ่านคู่กับ `goal.md` / `flow.md` / `AGENTS.md` / `docs/FitKub-spec.md` ตามปกติ แต่**งานแก้ทั้งหมดอยู่ในไฟล์นี้** — ไม่แยกแผนย่อย  
-> จบรอบ: ติ๊ก checkbox ด้านล่างในไฟล์นี้ + อัปเดต Evidence ใน `goal.md` ถ้าเกี่ยวกับ go-live
+> จบรอบ: ติ๊ก checkbox ด้านล่างในไฟล์นี้ + อัปเดต Evidence ใน `goal.md` ถ้าเกี่ยวกับ go-live  
+> ต้องการให้ AI รัน audit ใหม่ / รีเฟรชแผนนี้: ใช้ prompt ใน `AUDIT-PROMPT.md`
 
 **สถานะ:** โค้ด G1 (+ V0.2/V1) อยู่ใน repo แล้ว — ค้าง human deploy + e2e  
 **เป้าหมาย:** แก้ correctness / security / performance / คุณภาพโค้ด ก่อนหรือคู่ขนาน go-live คู่ 2 คน
