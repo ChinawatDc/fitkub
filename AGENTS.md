@@ -10,6 +10,7 @@ Build **FitKub (ฟิตกับ)** — ระบบช่วยลดน้�
 2. `flow.md` — user flows + implementation order
 3. `docs/FitKub-spec.md` — schema, architecture, security, roadmap
 4. ไฟล์นี้ — rules ที่ห้ามละเมิด
+5. ถ้างานเป็น harden/go-live fix: `docs/00-ops/agent-remediation-plan.md` (P0→P1→P2)
 
 ## Primary Goal
 **V0.1.0 MVP** ตาม `goal.md` G1: LINE รูปอาหาร → vision → reply ในกลุ่ม + verify กลุ่ม + onboarding + TDEE/daily plan cron + บันทึกน้ำหนัก + dashboard พื้นฐาน — ใช้ต่อเนื่อง 2 สัปดาห์โดยไม่ต้อง manual fix จากฝั่ง dev

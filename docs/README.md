@@ -20,6 +20,7 @@
 5. **[05-test-uat](./05-test-uat/)** — Dev / QA / UAT checklists (หลัง polish + PDF + billing)  
 
 Ops ร่วมทุกเวอร์ชัน: **[00-ops](./00-ops/)** — รวม [human-release-gates.md](./00-ops/human-release-gates.md)  
+แผนแก้ให้ agent ก่อน/คู่ go-live: **[00-ops/agent-remediation-plan.md](./00-ops/agent-remediation-plan.md)** (P0 security·perf → P1 harden → P2 maintain)  
 แม่แบบเอกสาร: **[templates](./templates/)**
 
 ## กฎทำงาน
