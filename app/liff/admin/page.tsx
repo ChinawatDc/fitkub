@@ -71,6 +71,7 @@ export default function LiffAdminPage() {
   const [busy, setBusy] = useState(false);
   const [userQ, setUserQ] = useState("");
   const [foodQ, setFoodQ] = useState("");
+  const [foodTrash, setFoodTrash] = useState(false);
 
   const load = useCallback(
     async (opts?: { userQ?: string; foodQ?: string }) => {
@@ -97,9 +98,13 @@ export default function LiffAdminPage() {
         const userUrl = uq
           ? `/api/admin/users?q=${encodeURIComponent(uq)}`
           : "/api/admin/users";
-        const foodUrl = fq
-          ? `/api/admin/food-logs?q=${encodeURIComponent(fq)}`
-          : "/api/admin/food-logs";
+        const foodUrl = (() => {
+          const p = new URLSearchParams();
+          if (fq) p.set("q", fq);
+          if (foodTrash) p.set("trash", "1");
+          const qs = p.toString();
+          return qs ? `/api/admin/food-logs?${qs}` : "/api/admin/food-logs";
+        })();
         const [g, u, f] = await Promise.all([
           fetchAuthed("/api/admin/groups", {}, authHeaders, reLogin),
           fetchAuthed(userUrl, {}, authHeaders, reLogin),
@@ -118,7 +123,7 @@ export default function LiffAdminPage() {
         setLoading(false);
       }
     },
-    [authHeaders, reLogin, userQ, foodQ],
+    [authHeaders, reLogin, userQ, foodQ, foodTrash],
   );
 
   useEffect(() => {
@@ -233,7 +238,7 @@ export default function LiffAdminPage() {
   }
 
   async function deleteFood(id: string) {
-    if (!window.confirm("ลบมื้อนี้ถาวร?")) return;
+    if (!window.confirm(foodTrash ? "ลบถาวร (รวมรูป R2)?" : "ย้ายมื้อนี้ไปถังขยะ?")) return;
     setBusy(true);
     try {
       const res = await fetchAuthed(
@@ -241,7 +246,7 @@ export default function LiffAdminPage() {
         {
           method: "DELETE",
           headers: { "Content-Type": "application/json", ...authHeaders() },
-          body: JSON.stringify({ id }),
+          body: JSON.stringify({ id, purge: foodTrash }),
         },
         authHeaders,
         reLogin,
@@ -252,6 +257,30 @@ export default function LiffAdminPage() {
       await load();
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "delete failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restoreFood(id: string) {
+    setBusy(true);
+    try {
+      const res = await fetchAuthed(
+        "/api/admin/food-logs",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: JSON.stringify({ id, action: "restore" }),
+        },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "restore failed");
+      await load();
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "restore failed");
     } finally {
       setBusy(false);
     }
@@ -452,8 +481,8 @@ export default function LiffAdminPage() {
           </Card>
 
           <Card className="flex flex-col gap-3">
-            <CardTitle>อาหารล่าสุด</CardTitle>
-            <div className="flex gap-2">
+            <CardTitle>{foodTrash ? "ถังขยะอาหาร" : "อาหารล่าสุด"}</CardTitle>
+            <div className="flex flex-wrap gap-2">
               <Input
                 placeholder="ค้นหาชื่ออาหาร / คน"
                 value={foodQ}
@@ -466,6 +495,17 @@ export default function LiffAdminPage() {
                 onClick={() => void load({ foodQ })}
               >
                 ค้น
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-auto shrink-0 px-4"
+                disabled={busy}
+                onClick={() => {
+                  setFoodTrash((v) => !v);
+                }}
+              >
+                {foodTrash ? "ดูรายการปกติ" : "ถังขยะ"}
               </Button>
             </div>
             <ul className="flex flex-col gap-2 text-sm">
@@ -485,13 +525,23 @@ export default function LiffAdminPage() {
                     <Badge variant={f.isConfirmed ? "confirmed" : "estimate"}>
                       {f.isConfirmed ? "ยืนยัน" : "ประมาณ"}
                     </Badge>
+                    {foodTrash ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="text-xs text-emerald-800 underline"
+                        onClick={() => void restoreFood(f.id)}
+                      >
+                        กู้คืน
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       disabled={busy}
                       className="text-xs text-red-700 underline"
                       onClick={() => void deleteFood(f.id)}
                     >
-                      ลบ
+                      {foodTrash ? "ลบถาวร" : "ลบ"}
                     </button>
                   </div>
                 </li>

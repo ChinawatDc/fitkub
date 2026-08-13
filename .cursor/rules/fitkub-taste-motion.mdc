@@ -1,0 +1,14 @@
+---
+description: FitKub taste & motion surface mapping
+globs:
+  - app/**/*.{tsx,ts,css}
+  - components/**/*.{tsx,ts}
+---
+
+# FitKub UI surfaces
+
+- Brand tokens: mint/foam/peach + Mali/Sarabun (`design/tokens/fitkub.json`). Never default to purple-on-white or cream+terracotta AI slop.
+- **Landing `/` only:** gpt-tasteskill (AIDA, wide hero ≤3 lines, no meta-labels, no floating badges).
+- **Today / tables / PDF / admin data:** brutalist-skill for hierarchy & density only — keep FitKub radius on buttons/nav; no CRT/hazard-red full theme.
+- **Motion:** name effects via animation-vocabulary; Wave defaults: number ticker, stagger rows, skeleton shimmer, press feedback, ease-out, reduced-motion.
+- No emoji in UI or code comments.

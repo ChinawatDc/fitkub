@@ -26,5 +26,12 @@
     "when": 1755072000000,
     "tag": "0003_profile_goals_lifestyle",
     "breakpoints": true
+  },
+  {
+    "idx": 4,
+    "version": "7",
+    "when": 1755073000000,
+    "tag": "0004_soft_delete_llm_stripe",
+    "breakpoints": true
   }
 ]

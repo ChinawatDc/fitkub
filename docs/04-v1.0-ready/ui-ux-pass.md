@@ -30,9 +30,8 @@ LIFF + เว็บ admin ใช้ง่ายสวยขึ้นจาก �
 - Feedback 2–3 กลุ่มแรกหลังเปิดขยาย
 
 ## Out of scope
-- Design system ใหญ่แยกแพ็กเกจ
-- Dark mode บังคับ
 - Native app
+- GSAP scroll-pin ใน LIFF (landing ใช้ CSS motion)
 
 ## Test plan
 - [ ] Walkthrough บน iOS + Android LINE

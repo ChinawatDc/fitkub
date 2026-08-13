@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lt, lte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   dailyPlans,
@@ -73,6 +73,7 @@ export async function generateAndPushWeeklySummaryForUser(userId: string, force 
         eq(foodLogs.userId, userId),
         gte(foodLogs.loggedAt, weekStartDt),
         lt(foodLogs.loggedAt, weekEndExclusive),
+        isNull(foodLogs.deletedAt),
       ),
     );
 

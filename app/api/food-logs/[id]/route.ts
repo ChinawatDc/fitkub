@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { foodLogs } from "@/lib/db/schema";
@@ -14,7 +14,7 @@ export async function GET(req: Request, { params }: Params) {
     const { id } = await params;
     const db = getDb();
     const row = await db.query.foodLogs.findFirst({
-      where: and(eq(foodLogs.id, id), eq(foodLogs.userId, user.id)),
+      where: and(eq(foodLogs.id, id), eq(foodLogs.userId, user.id), isNull(foodLogs.deletedAt)),
     });
     if (!row) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json({
@@ -43,7 +43,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
     const db = getDb();
     const existing = await db.query.foodLogs.findFirst({
-      where: and(eq(foodLogs.id, id), eq(foodLogs.userId, user.id)),
+      where: and(eq(foodLogs.id, id), eq(foodLogs.userId, user.id), isNull(foodLogs.deletedAt)),
     });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -75,7 +75,11 @@ export async function DELETE(req: Request, { params }: Params) {
   try {
     const { user } = await requireLineUser(req);
     const { id } = await params;
-    const ok = await deleteFoodLog({ foodLogId: id, ownerUserId: user.id });
+    const ok = await deleteFoodLog({
+      foodLogId: id,
+      ownerUserId: user.id,
+      deletedByUserId: user.id,
+    });
     if (!ok) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json({ ok: true });
   } catch (e) {

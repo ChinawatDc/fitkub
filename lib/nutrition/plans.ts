@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { trackEvent } from "@/lib/analytics";
 import { getDb } from "@/lib/db/client";
 import {
@@ -14,6 +14,7 @@ import type { LineFlexMessage } from "@/lib/line/flex-messages";
 import { pushMessage } from "@/lib/line/client";
 import { getNotificationPrefs } from "@/lib/notifications/prefs";
 import { buildSuggestedPlan } from "@/lib/nutrition/plan-engine";
+import { generateDailyMenuWithLlm } from "@/lib/ai/daily-menu";
 import {
   ActivityLevel,
   CalorieGoalPresetId,
@@ -95,7 +96,7 @@ export async function generateDailyPlanForUser(
     presetId,
   });
 
-  const payload = buildSuggestedPlan({
+  const template = buildSuggestedPlan({
     calorieBudget: budget,
     activityLevel: activity,
     eatingStyle: (profile.eatingStyle as EatingStyle | null) || null,
@@ -104,6 +105,19 @@ export async function generateDailyPlanForUser(
     exerciseFrequency: (profile.exerciseFrequency as ExerciseFrequency | null) || null,
     exerciseTypes: (profile.exerciseTypes as ExerciseType[] | null) || null,
   });
+
+  const llm = await generateDailyMenuWithLlm({
+    calorieBudget: budget,
+    activityLevel: activity,
+    eatingStyle: (profile.eatingStyle as EatingStyle | null) || null,
+    ifProtocol: (profile.ifProtocol as IfProtocol | null) || null,
+    ifWindowStart: hhmmFromTime(profile.ifWindowStart),
+    allergies: profile.allergies || [],
+    dietaryPreferences: profile.dietaryPreferences || [],
+    fallback: template,
+  });
+  const payload = llm.payload;
+  const aiRawResponse = llm.raw;
 
   const displayName = user.displayName || "คุณ";
   const summaryText = buildDailyPlanSummary({
@@ -127,6 +141,7 @@ export async function generateDailyPlanForUser(
       suggestedMeals: payload,
       habitReminders: [{ time: "21:00", message: "จดน้ำหนักพรุ่งนี้เช้าด้วยนะ" }],
       summaryText,
+      aiRawResponse,
     })
     .onConflictDoUpdate({
       target: [dailyPlans.userId, dailyPlans.planDate],
@@ -136,6 +151,7 @@ export async function generateDailyPlanForUser(
         suggestedMeals: payload,
         habitReminders: [{ time: "21:00", message: "จดน้ำหนักพรุ่งนี้เช้าด้วยนะ" }],
         summaryText,
+        aiRawResponse,
       },
     });
 
@@ -248,7 +264,12 @@ export async function sumCaloriesToday(userId: string) {
     })
     .from(foodLogs)
     .where(
-      and(eq(foodLogs.userId, userId), gte(foodLogs.loggedAt, start), lt(foodLogs.loggedAt, end)),
+      and(
+        eq(foodLogs.userId, userId),
+        gte(foodLogs.loggedAt, start),
+        lt(foodLogs.loggedAt, end),
+        isNull(foodLogs.deletedAt),
+      ),
     );
   return Number(rows[0]?.total || 0);
 }

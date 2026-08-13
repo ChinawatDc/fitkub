@@ -1,4 +1,4 @@
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { foodLogs } from "@/lib/db/schema";
@@ -13,7 +13,11 @@ export async function GET(req: Request) {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     const db = getDb();
     const rows = await db.query.foodLogs.findMany({
-      where: and(eq(foodLogs.userId, user.id), gte(foodLogs.loggedAt, since)),
+      where: and(
+        eq(foodLogs.userId, user.id),
+        gte(foodLogs.loggedAt, since),
+        isNull(foodLogs.deletedAt),
+      ),
       orderBy: [desc(foodLogs.loggedAt)],
       limit: 100,
     });

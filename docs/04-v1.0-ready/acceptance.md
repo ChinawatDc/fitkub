@@ -13,7 +13,7 @@
 - [x] `npm run build` ผ่าน
 
 ## Nice / stretch
-- [ ] Stripe หรือ PromptPay จริง — **ตัดออกตามแผน**
+- [x] Stripe Checkout + Portal + webhook อัปเดต entitlement (`/api/billing/*`, `/api/stripe/webhook`)
 - [ ] Analytics dashboard ใน admin
 - [ ] Weekly summary ใน LIFF เป็นหน้าแยก
 

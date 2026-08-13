@@ -1,21 +1,30 @@
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { trackEvent } from "@/lib/analytics";
 import { getDb } from "@/lib/db/client";
 import { foodLogs, habitLogs, weightLogs } from "@/lib/db/schema";
+import { bangkokGeneratedLabel, renderMonthlyPdfBuffer } from "@/lib/export/render-monthly-pdf";
+import type { MonthlyReportLocale } from "@/lib/export/monthly-pdf";
 import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
 import { getPresignedGetUrl, uploadPrivateObject } from "@/lib/r2/client";
-import { bangkokDateString } from "@/lib/utils";
+import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   try {
     const { user } = await requireLineUser(req);
-    const body = (await req.json()) as { year?: number; month?: number };
+    const body = (await req.json()) as {
+      year?: number;
+      month?: number;
+      locale?: MonthlyReportLocale;
+      format?: "pdf" | "txt";
+    };
     const now = new Date(`${bangkokDateString()}T12:00:00+07:00`);
     const year = body.year ?? now.getFullYear();
     const month = body.month ?? now.getMonth() + 1;
+    const locale: MonthlyReportLocale = body.locale === "en" ? "en" : "th";
+    const format = body.format === "txt" ? "txt" : "pdf";
     if (month < 1 || month > 12 || year < 2020 || year > 2100) {
       return NextResponse.json({ error: "invalid year/month" }, { status: 400 });
     }
@@ -40,6 +49,7 @@ export async function POST(req: Request) {
           eq(foodLogs.userId, user.id),
           gte(foodLogs.loggedAt, startDt),
           lt(foodLogs.loggedAt, endDt),
+          isNull(foodLogs.deletedAt),
         ),
       );
 
@@ -72,33 +82,72 @@ export async function POST(req: Request) {
     const avgCal = meals > 0 ? Math.round(totalCal / daysInMonth) : 0;
     const wSorted = [...weights].sort((a, b) => a.loggedAt.localeCompare(b.loggedAt));
     const habitDays = new Set(habits.map((h) => h.loggedAt)).size;
+    const displayName = user.displayName || user.lineUserId;
+    const generatedAtLabel = bangkokGeneratedLabel(locale);
 
-    const report = [
-      `FitKub สรุปรายเดือน ${month}/${year}`,
-      `ผู้ใช้: ${user.displayName || user.lineUserId}`,
-      "",
-      `แคลเฉลี่ย ~${avgCal} kcal/วัน (รวม ${Math.round(totalCal)} จาก ${meals} มื้อ)`,
-      `ยืนยันแล้ว: ${confirmed} มื้อ`,
-      wSorted.length
-        ? `น้ำหนัก: ${wSorted[0].weightKg} → ${wSorted[wSorted.length - 1].weightKg} kg`
-        : "น้ำหนัก: ไม่มีข้อมูลเดือนนี้",
-      `วันที่บันทึก habit: ${habitDays}`,
-      "",
-      "ไฟล์นี้เป็นข้อมูลของคุณเอง — อย่าแชร์ถ้ามีข้อมูลอ่อนไหว",
-      `สร้างเมื่อ: ${new Date().toISOString()}`,
-    ].join("\n");
-
-    const key = `exports/${user.id}/${year}-${String(month).padStart(2, "0")}-${Date.now()}.txt`;
-    await uploadPrivateObject(key, Buffer.from(report, "utf8"), "text/plain; charset=utf-8");
+    const stamp = Date.now();
+    const base = `exports/${user.id}/${year}-${String(month).padStart(2, "0")}-${locale}-${stamp}`;
     const expiresIn = 900;
+
+    if (format === "txt") {
+      const report = [
+        `FitKub ${month}/${year} (${locale})`,
+        `User: ${displayName}`,
+        `Avg ~${avgCal} kcal/day · total ${Math.round(totalCal)} · meals ${meals} · confirmed ${confirmed}`,
+        wSorted.length
+          ? `Weight: ${wSorted[0].weightKg} → ${wSorted[wSorted.length - 1].weightKg} kg`
+          : "Weight: n/a",
+        `Habit days: ${habitDays}`,
+        `Generated: ${generatedAtLabel}`,
+        locale === "th" ? "ฟิตกับ" : "FitKub",
+      ].join("\n");
+      const key = `${base}.txt`;
+      await uploadPrivateObject(key, Buffer.from(report, "utf8"), "text/plain; charset=utf-8");
+      const url = await getPresignedGetUrl(key, expiresIn);
+      await trackEvent("export_monthly", { userId: user.id });
+      return NextResponse.json({
+        ok: true,
+        url,
+        previewUrl: url,
+        downloadUrl: url,
+        expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),
+        key,
+        locale,
+        format,
+      });
+    }
+
+    const pdfBuffer = await renderMonthlyPdfBuffer({
+      locale,
+      year,
+      month,
+      displayName,
+      avgCal,
+      totalCal,
+      meals,
+      confirmed,
+      weightStart: wSorted[0]?.weightKg ?? null,
+      weightEnd: wSorted[wSorted.length - 1]?.weightKg ?? null,
+      habitDays,
+      generatedAtLabel,
+    });
+
+    const key = `${base}.pdf`;
+    await uploadPrivateObject(key, pdfBuffer, "application/pdf");
     const url = await getPresignedGetUrl(key, expiresIn);
+    const previewPage = `${getAppBaseUrl()}/liff/report/monthly?year=${year}&month=${month}&locale=${locale}&url=${encodeURIComponent(url)}`;
+
     await trackEvent("export_monthly", { userId: user.id });
 
     return NextResponse.json({
       ok: true,
       url,
+      previewUrl: previewPage,
+      downloadUrl: url,
       expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),
       key,
+      locale,
+      format: "pdf",
     });
   } catch (e) {
     if (e instanceof LineAuthError) return lineAuthErrorResponse(e);

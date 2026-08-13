@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/liff/empty-state";
 import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { PageHeader } from "@/components/liff/page-header";
+import { ReportRequestButtons } from "@/components/liff/report-request-buttons";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -135,32 +137,6 @@ export default function LiffProfilePage() {
       setHabitMsg("บันทึกการแจ้งเตือนแล้ว");
     } catch (e) {
       setHabitMsg(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
-    } finally {
-      setHabitBusy(false);
-    }
-  }
-
-  async function exportMonth() {
-    setHabitBusy(true);
-    setHabitMsg(null);
-    try {
-      const res = await fetchAuthed(
-        "/api/export/monthly",
-        {
-          method: "POST",
-          headers: { ...authHeaders(), "Content-Type": "application/json" },
-          body: JSON.stringify({}),
-        },
-        authHeaders,
-        reLogin,
-      );
-      if (!res) return;
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "export failed");
-      if (data.url) window.open(data.url, "_blank");
-      setHabitMsg("สร้างไฟล์สรุปเดือนนี้แล้ว (ลิงก์หมดอายุเร็ว)");
-    } catch (e) {
-      setHabitMsg(e instanceof Error ? e.message : "ส่งออกไม่สำเร็จ");
     } finally {
       setHabitBusy(false);
     }
@@ -318,13 +294,25 @@ export default function LiffProfilePage() {
         </Card>
       ) : null}
 
+      {completed ? <ReportRequestButtons /> : null}
+
       {completed ? (
         <Card className="flex flex-col gap-3">
-          <CardTitle>ส่งออกเดือนนี้</CardTitle>
-          <CardDescription>ไฟล์ข้อความสรุปใน R2 (presigned สั้น)</CardDescription>
-          <Button type="button" disabled={habitBusy} onClick={() => void exportMonth()}>
-            ดาวน์โหลดสรุป
-          </Button>
+          <CardTitle>ธีม</CardTitle>
+          <CardDescription>โหมดสว่าง / มืด ตามระบบหรือเลือกเอง</CardDescription>
+          <ThemeToggle />
+        </Card>
+      ) : null}
+
+      {completed ? (
+        <Card className="flex flex-col gap-3">
+          <CardTitle>FitKub Pro</CardTitle>
+          <CardDescription>อัปเกรดกลุ่มเพื่อสมาชิกมากขึ้น</CardDescription>
+          <Link href="/liff/billing" className="block">
+            <Button type="button" variant="secondary">
+              จัดการสมาชิกภาพ
+            </Button>
+          </Link>
         </Card>
       ) : null}
 

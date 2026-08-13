@@ -1,0 +1,23 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "fitkub": {
+    "color": {
+      "mint": { "$value": "#047857" },
+      "mintSoft": { "$value": "#d1fae5" },
+      "foam": { "$value": "#f4faf7" },
+      "peachSoft": { "$value": "#fdeee6" },
+      "peachInk": { "$value": "#9a3412" },
+      "ink": { "$value": "#1a2e24" },
+      "muted": { "$value": "#57534e" }
+    },
+    "font": {
+      "sans": { "$value": "Sarabun" },
+      "display": { "$value": "Mali" }
+    },
+    "radius": {
+      "sm": { "$value": "0.75rem" },
+      "md": { "$value": "1rem" },
+      "lg": { "$value": "1.25rem" }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { dailyPlans, foodLogs } from "@/lib/db/schema";
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
     });
     const caloriesToday = await sumCaloriesToday(user.id);
     const recentFood = await db.query.foodLogs.findMany({
-      where: eq(foodLogs.userId, user.id),
+      where: and(eq(foodLogs.userId, user.id), isNull(foodLogs.deletedAt)),
       limit: 5,
     });
     return NextResponse.json({

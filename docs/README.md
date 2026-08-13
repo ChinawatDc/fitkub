@@ -16,6 +16,8 @@
 2. **[02-v0.1.x-stabilize](./02-v0.1.x-stabilize/)** — patch จาก feedback จริง + [UI น่ารัก / พ.ศ. / Flex](./02-v0.1.x-stabilize/cute-ui-thai-date-flex.md)  
 3. **[03-v0.2-habits-weekly](./03-v0.2-habits-weekly/)** — habit เย็น, weekly summary, queue ถ้าจำเป็น  
 4. **[04-v1.0-ready](./04-v1.0-ready/)** — multi-tenant, prefs, billing ขั้นต่ำ, export, Sentry, UI polish  
+5. **[05-test-uat](./05-test-uat/)** — Dev / QA / UAT checklists หลัง expand (PDF, soft-delete, dark, Stripe) 
+5. **[05-test-uat](./05-test-uat/)** — Dev / QA / UAT checklists (หลัง polish + PDF + billing)  
 
 Ops ร่วมทุกเวอร์ชัน: **[00-ops](./00-ops/)** — รวม [human-release-gates.md](./00-ops/human-release-gates.md)  
 แม่แบบเอกสาร: **[templates](./templates/)**

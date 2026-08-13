@@ -17,8 +17,9 @@
 - [ ] สร้าง LINE Login channel + LIFF app (ขนาด Full) endpoint: `https://<app>/liff/dashboard`
 - [ ] ตั้ง `LIFF_ID` + `NEXT_PUBLIC_LIFF_ID` ให้ตรงกัน
 - [ ] ใส่ `LINE_LOGIN_CHANNEL_ID` = Channel ID ของ LINE Login
-- [ ] อนุญาต path: `/liff/verify`, `/liff/onboarding`, `/liff/dashboard`, `/liff/food`, `/liff/weight`, `/liff/profile`, `/liff/food/*/edit`, **`/liff/admin`**
+- [ ] อนุญาต path: `/liff/verify`, `/liff/onboarding`, `/liff/dashboard`, `/liff/food`, `/liff/weight`, `/liff/profile`, `/liff/food/*/edit`, **`/liff/admin`**, `/liff/report/monthly`, `/liff/billing`, `/liff/report/monthly`, `/liff/billing`
 - [ ] อย่า login ที่ `/dashboard` (LINE 400 invalid url) — Admin ใช้ `/liff/admin`; `/dashboard` redirect ไปที่นั่นแล้ว
+- [ ] ก่อน UAT: ตาม [05-test-uat/wave0-ops.md](./05-test-uat/wave0-ops.md)
 
 ## 3) Vercel
 ```bash

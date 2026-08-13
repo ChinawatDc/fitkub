@@ -29,6 +29,9 @@ export const lineGroups = pgTable(
     groupName: text("group_name"),
     status: text("status").notNull().default("pending_verification"),
     plan: text("plan").notNull().default("free"),
+    stripeCustomerId: text("stripe_customer_id"),
+    stripeSubscriptionId: text("stripe_subscription_id"),
+    planPeriodEnd: timestamp("plan_period_end", { withTimezone: true }),
     invitedByLineUserId: text("invited_by_line_user_id"),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     verificationExpiresAt: timestamp("verification_expires_at", { withTimezone: true }),
@@ -121,6 +124,10 @@ export const foodLogs = pgTable(
     isConfirmed: boolean("is_confirmed").default(false).notNull(),
     loggedAt: timestamp("logged_at", { withTimezone: true }).defaultNow().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedByUserId: uuid("deleted_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
   },
   (t) => [index("food_logs_user_logged_idx").on(t.userId, t.loggedAt)],
 );
@@ -138,6 +145,7 @@ export const dailyPlans = pgTable(
     suggestedMeals: jsonb("suggested_meals"),
     habitReminders: jsonb("habit_reminders"),
     summaryText: text("summary_text"),
+    aiRawResponse: jsonb("ai_raw_response"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex("daily_plans_user_date_uidx").on(t.userId, t.planDate)],
@@ -210,4 +218,22 @@ export const analyticsEvents = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("analytics_events_name_created_idx").on(t.name, t.createdAt)],
+);
+
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => lineGroups.id, { onDelete: "cascade" }),
+    stripeCustomerId: text("stripe_customer_id"),
+    stripeSubscriptionId: text("stripe_subscription_id").unique(),
+    status: text("status").notNull().default("inactive"),
+    plan: text("plan").notNull().default("free"),
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("subscriptions_group_uidx").on(t.groupId)],
 );

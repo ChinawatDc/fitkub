@@ -1,4 +1,4 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, isNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { assertAdminFromRequest } from "@/lib/admin";
 import { getDb } from "@/lib/db/client";
@@ -30,6 +30,7 @@ export async function GET(req: Request) {
 
   const today = bangkokDateString();
   const recentFood = await db.query.foodLogs.findMany({
+    where: isNull(foodLogs.deletedAt),
     orderBy: [desc(foodLogs.loggedAt)],
     limit: 50,
   });

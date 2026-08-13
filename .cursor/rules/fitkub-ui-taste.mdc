@@ -1,0 +1,14 @@
+---
+description: FitKub UI taste — brand tokens, surface mapping for brutalist/gpt-taste/motion
+globs: app/**/*.{tsx,css}, components/**/*.tsx
+alwaysApply: false
+---
+
+# FitKub UI Taste
+
+- Brand: mint/foam/peach + Mali/Sarabun. Never default purple/cream AI themes.
+- Landing `/` only: gpt-tasteskill (AIDA, wide hero ≤3 lines, no meta-labels/badges in hero).
+- Today / tables / PDF / admin: brutalist data density (big numerals, tight tables) without CRT/hazard-red whole-app restyle; keep FitKub radii on buttons/nav.
+- Motion: name effects via animation-vocabulary (stagger, press, shimmer, ease-out, reduced-motion).
+- No emoji in UI code.
+- Tokens: `design/tokens/fitkub.json` ↔ `app/globals.css`.

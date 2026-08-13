@@ -1,34 +1,21 @@
 # Monthly Export
 
 ## Goal
-User ส่งออกสรุปรายเดือนเป็น PDF หรือรูป ใช้แชร์/เก็บเอง
+User ส่งออกสรุปรายเดือนเป็น **PDF** (TH/EN) เปิดใน LIFF และดาวน์โหลดได้
 
 ## User flow
-1. LIFF → ส่งออก / เดือนที่เลือก
-2. Server รวม food + weight + habit (ถ้ามี) ของเดือนนั้น
-3. สร้าง PDF หรือ PNG สรุป
-4. ส่งลิงก์ดาวน์โหลดชั่วคราว (presigned) หรือเปิดใน LIFF
+1. LIFF โปรไฟล์ → multi-button: เปิด/ดาวน์โหลด × ไทย/EN + เลือกเดือน
+2. `POST /api/export/monthly` `{ year, month, locale, format: "pdf" }`
+3. สร้าง PDF (`@react-pdf/renderer`) → R2 private → presigned URL
+4. Preview: `/liff/report/monthly?…&url=`
 
-## In scope
-- สรุปแคลเฉลี่ย, น้ำหนักต้น–ปลายเดือน, จำนวนมื้อที่ยืนยัน
-- ไฟล์ชั่วคราวใน R2 private + expiry
-
-## Out of scope
-- Export CSV เต็มทุกคอลัมน์ medical (เลื่อนถ้าต้องการ privacy review)
-- ส่งอีเมลอัตโนมัติ
+## Layout
+- บนขวา: โลโก้ FK
+- บนกลาง: หัวข้อ
+- ล่างขวา: เวลา gen (Asia/Bangkok) + ฟิตกับ / FitKub
 
 ## Security / privacy
-- ตรวจว่าเป็นข้อมูลของ `user_id` จาก ID token เท่านั้น
-- ไม่ใส่โรคประจำตัวใน PDF เว้นแต่ user เปิดเอง
-- Presigned URL อายุสั้น
-
-## API (ร่าง)
-- `POST /api/export/monthly` `{ year, month }` → `{ url, expiresAt }`
-
-## Test plan
-- [ ] User A ขอเดือนที่มีข้อมูลได้ไฟล์
-- [ ] User A ขอข้อมูล user อื่น → 403
-- [ ] URL หมดอายุแล้วเปิดไม่ได้
+- `requireLineUser` เท่านั้น; ไม่ใส่ medical notes; URL สั้น
 
 ## Acceptance
-ดู [acceptance.md](./acceptance.md)
+ดู [acceptance.md](./acceptance.md) และ [../05-test-uat/qa-test.md](../05-test-uat/qa-test.md)

@@ -21,6 +21,14 @@
 | UX-10 | A | ทุกหน้า | ว่างเงียบตอนโหลด คิดว่าระบบค้าง | skeleton `PageLoading` | ทำแล้ว |
 | UX-11 | A | อาหาร | ลบมื้อผิดไม่ได้ | DELETE + ปุ่มลบใน edit | ทำแล้ว |
 | UX-12 | A | Admin | `/dashboard` LINE 400 | ย้าย `/liff/admin` | ทำแล้ว |
+| UX-13 | A | today | copy ยาว / ไม่เป็นตาราง | macro kcal + tables | ทำแล้ว |
+| UX-14 | A | landing | ว่าง / โชว์ Admin | AIDA + Admin `?admin=1` | ทำแล้ว |
+| UX-15 | A | profile | export เป็น txt | PDF TH/EN multi-button | ทำแล้ว |
+| UX-16 | B | motion | ไม่มีชื่อ motion | stagger/press/reduced-motion | ทำแล้ว |
+| UX-13 | A | today | copy ยาว / ไม่มีตาราง | macro + tables | ทำแล้ว |
+| UX-14 | A | landing | ว่าง / โชว์ Admin | AIDA hero + Admin footer | ทำแล้ว |
+| UX-15 | A | report | txt ไม่เป็นทางการ | PDF TH/EN multi-button | ทำแล้ว |
+| UX-16 | B | motion | ไม่มีชื่อ motion | taste-motion-notes | ทำแล้ว |
 
 ## Constraints
 - Mobile-first ใน LINE
