@@ -28,10 +28,9 @@ export default function LiffWeightPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const chronological = useMemo(() => items.slice().reverse(), [items]);
-  const latest = chronological[chronological.length - 1];
-  const previous = chronological.length >= 2 ? chronological[chronological.length - 2] : null;
-  const chart = chronological.slice(-14);
+  const latest = items[0];
+  const previous = items[1] ?? null;
+  const chart = useMemo(() => items.slice(0, 14).slice().reverse(), [items]);
   const values = chart.map((w) => Number(w.weightKg));
   const maxW = Math.max(...values, 1);
   const minW = Math.min(...values, maxW);
@@ -89,10 +88,10 @@ export default function LiffWeightPage() {
 
   return (
     <main className="flex flex-col gap-6 py-6">
-      <PageHeader title="น้ำหนัก" subtitle="บันทึกในแอปหรือพิมพ์ /น้ำหนัก ในแชทส่วนตัว" />
+      <PageHeader title="น้ำหนัก" subtitle="บันทึกทุกครั้งจะเก็บประวัติ ไม่ทับของเดิม" />
 
       <Card className="flex flex-col gap-3">
-        <CardTitle>บันทึกน้ำหนักวันนี้</CardTitle>
+        <CardTitle>บันทึกน้ำหนัก</CardTitle>
         <div>
           <Label>น้ำหนัก (kg)</Label>
           <Input
@@ -146,7 +145,7 @@ export default function LiffWeightPage() {
                 const v = Number(w.weightKg);
                 const h = maxW === minW ? 50 : ((v - minW) / (maxW - minW)) * 80 + 10;
                 return (
-                  <div key={w.loggedAt} className="flex flex-1 flex-col items-center gap-1">
+                  <div key={w.id || `${w.loggedAt}-${w.weightKg}`} className="flex flex-1 flex-col items-center gap-1">
                     <div
                       className="w-full rounded-t bg-emerald-600"
                       style={{ height: `${h}%` }}
@@ -159,20 +158,20 @@ export default function LiffWeightPage() {
           </Card>
 
           <ul className="flex flex-col gap-2 text-sm text-stone-700">
-            {items.slice(0, 8).map((w, i) => {
-              const newer = items[i - 1];
+            {items.slice(0, 12).map((w, i) => {
+              const older = items[i + 1];
               const cur = Number(w.weightKg);
-              const nxt = newer ? Number(newer.weightKg) : null;
+              const prev = older ? Number(older.weightKg) : null;
               let rowDelta: string | null = null;
-              if (nxt != null && !Number.isNaN(cur) && !Number.isNaN(nxt)) {
-                const d = Math.round((nxt - cur) * 10) / 10;
+              if (prev != null && !Number.isNaN(cur) && !Number.isNaN(prev)) {
+                const d = Math.round((cur - prev) * 10) / 10;
                 if (d < 0) rowDelta = `ลด ${Math.abs(d)}`;
                 else if (d > 0) rowDelta = `เพิ่ม ${d}`;
                 else rowDelta = "เท่าเดิม";
               }
               return (
                 <li
-                  key={w.loggedAt}
+                  key={w.id || `${w.loggedAt}-${i}`}
                   className="flex items-center justify-between rounded-2xl border border-emerald-100/80 bg-white/80 px-3 py-2.5"
                 >
                   <span>{toThaiDisplay(w.loggedAt)}</span>

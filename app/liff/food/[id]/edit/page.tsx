@@ -96,7 +96,7 @@ export default function FoodEditPage() {
   }
 
   async function remove() {
-    if (!window.confirm("ลบมื้อนี้ออกจากระบบ? งบวันนี้จะอัปเดตตาม")) return;
+    if (!window.confirm("ลบมื้อนี้ออกจากระบบ? แคลอรี/วันจะอัปเดตตาม")) return;
     setBusy(true);
     setMsg(null);
     try {
@@ -147,7 +147,7 @@ export default function FoodEditPage() {
       </div>
 
       <Alert variant="info">
-        ค่าจาก AI เป็นประมาณการเท่านั้น — แก้แคลและ macros ให้ตรงจริงได้
+        ค่าจาก AI เป็นประมาณการเท่านั้น — แก้แคลอรีและ macros ให้ตรงจริงได้
       </Alert>
 
       {form.imageUrl && (
@@ -176,7 +176,7 @@ export default function FoodEditPage() {
           </Select>
         </div>
         <div>
-          <Label>แคลอรี่</Label>
+          <Label>แคลอรี</Label>
           <Input
             inputMode="decimal"
             value={form.calories}

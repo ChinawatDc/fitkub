@@ -28,7 +28,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
             FitKub
           </p>
           <p className="mt-3 max-w-2xl text-lg text-stone-700 md:text-xl">
-            ส่งรูปอาหารในกลุ่ม LINE — ได้ประมาณการแคล และแผนเช้าทุกวัน
+            ส่งรูปอาหารในแชทส่วนตัว — ได้ประมาณการแคลอรี และแผนเช้าทุกวัน
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
@@ -54,12 +54,26 @@ export default async function HomePage({ searchParams }: HomeProps) {
         >
           ใช้งานยังไง
         </h2>
-        <p className="mt-3 max-w-xl text-stone-600">สามขั้นตอนในกลุ่ม LINE — ไม่ต้องเปิดเว็บทุกครั้ง</p>
+        <p className="mt-3 max-w-xl text-stone-600">
+          กลุ่ม LINE ใช้ยืนยันคู่ — บันทึกและแผนอยู่ในแชทส่วนตัวกับบอท
+        </p>
         <div className="mt-10 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-emerald-900/10 bg-emerald-900/10 md:grid-cols-3">
           {[
-            { step: "01", t: "ยืนยันกลุ่ม", d: "เชิญบอทแล้วกดยืนยันใน LIFF ภายในเวลาที่กำหนด" },
-            { step: "02", t: "ส่งรูปอาหาร", d: "บอทประมาณแคลในกลุ่ม — แก้ค่าได้ทีหลัง" },
-            { step: "03", t: "รับแผนเช้า", d: "Flex แผนมื้อส่ง 1:1 ทุกเช้าหลังตั้งโปรไฟล์" },
+            {
+              step: "01",
+              t: "ยืนยันกลุ่ม",
+              d: "เชิญบอทเข้ากลุ่มคู่ แล้วกดยืนยันใน LIFF ภายในเวลาที่กำหนด",
+            },
+            {
+              step: "02",
+              t: "แอดเพื่อน + ตั้งโปรไฟล์",
+              d: "เพิ่มเพื่อน FitKub แล้วตั้งโปรไฟล์ในแชทส่วนตัวเพื่อรับแคลอรี/วัน",
+            },
+            {
+              step: "03",
+              t: "ส่งรูป + รับแผนเช้า",
+              d: "ส่งรูปอาหารหรือออกกำลังใน 1:1 — แก้ค่าในแอป และรับแผนมื้อทุกเช้า",
+            },
           ].map((item) => (
             <div key={item.step} className="bg-[var(--foam)] p-6 md:p-8">
               <p className="font-mono text-xs tracking-widest text-emerald-800/70">{item.step}</p>
@@ -78,31 +92,28 @@ export default async function HomePage({ searchParams }: HomeProps) {
           >
             พร้อมเริ่มกับคู่ของคุณ
           </h2>
-          <p className="mt-3 max-w-md text-emerald-50/90">
+          <p className="mt-3 max-w-xl text-emerald-50/90">
             ค่าโภชนาการเป็นประมาณการเสมอ — แก้ได้ใน LIFF และขอรายงาน PDF ได้
           </p>
           <Link
             href="/liff/dashboard"
-            className="pressable mt-6 inline-flex rounded-2xl bg-white px-7 py-3 text-base font-medium text-emerald-950"
+            className="pressable mt-8 inline-flex rounded-2xl bg-white px-6 py-3.5 text-base font-medium text-emerald-950"
           >
             เปิดแอป
           </Link>
         </div>
       </section>
 
-      <footer className="border-t border-emerald-900/10 px-6 py-8 text-sm text-stone-500 md:px-10">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
-          <span>ฟิตกับ · FitKub</span>
-          {showAdmin ? (
-            <Link href="/liff/admin" className="text-emerald-800 underline-offset-2 hover:underline">
+      <footer className="border-t border-emerald-900/10 px-6 py-8 text-center text-sm text-stone-500 md:px-10">
+        ฟิตกับ · FitKub
+        {showAdmin ? (
+          <>
+            ·{" "}
+            <Link href="/liff/admin" className="text-emerald-800 underline">
               Admin
             </Link>
-          ) : (
-            <Link href="/?admin=1" className="text-stone-400 hover:text-stone-600">
-              ·
-            </Link>
-          )}
-        </div>
+          </>
+        ) : null}
       </footer>
     </main>
   );

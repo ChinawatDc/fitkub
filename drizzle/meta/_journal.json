@@ -40,5 +40,12 @@
     "when": 1755074000000,
     "tag": "0005_exercise_logs",
     "breakpoints": true
+  },
+  {
+    "idx": 6,
+    "version": "7",
+    "when": 1755075000000,
+    "tag": "0006_weight_logs_history",
+    "breakpoints": true
   }
 ]

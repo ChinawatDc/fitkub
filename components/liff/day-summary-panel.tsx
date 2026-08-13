@@ -75,7 +75,7 @@ export function DaySummaryPanel({
 
       <div className="grid grid-cols-2 gap-px border-t border-emerald-900/10 bg-emerald-900/10">
         <div className="bg-[var(--foam)] px-3 py-3 text-center">
-          <p className="text-[10px] uppercase tracking-wider text-stone-500">งบ</p>
+          <p className="text-[10px] uppercase tracking-wider text-stone-500">แคลอรี/วัน</p>
           <p className="mt-1 text-lg font-semibold text-emerald-950">
             {budget != null ? Math.round(budget) : "—"}
           </p>
@@ -91,7 +91,7 @@ export function DaySummaryPanel({
       <div className="space-y-3 px-4 py-4">
         {budget != null && budget > 0 ? <Progress value={Math.max(0, pct)} /> : null}
         <p className="text-xs text-stone-500">
-          ค่าโภชนาการ/แคลที่เผาเป็นประมาณการ —{" "}
+          ค่าโภชนาการ/แคลอรีที่เผาเป็นประมาณการ —{" "}
           <Link
             href={foodHref}
             className="pressable text-emerald-800 underline-offset-2 hover:underline"

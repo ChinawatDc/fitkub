@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
-import { PageHeader } from "@/components/liff/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +10,7 @@ import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
 import { fetchAuthed, isLineTokenExpiredPayload } from "@/lib/liff/fetch-authed";
 import { useLiff } from "@/lib/line/liff";
+import { cn } from "@/lib/utils";
 import { isoToThaiDisplay, toThaiDisplay } from "@/lib/thai-date";
 
 type Overview = {
@@ -52,6 +52,16 @@ type FoodItem = {
   displayName: string | null;
 };
 
+type TabId = "overview" | "groups" | "users" | "food" | "tools";
+
+const NAV: { id: TabId; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "groups", label: "Groups" },
+  { id: "users", label: "Users" },
+  { id: "food", label: "Food" },
+  { id: "tools", label: "Tools" },
+];
+
 function statusBadge(status: string) {
   if (status === "active") return <Badge variant="confirmed">{status}</Badge>;
   if (status === "pending_verification") return <Badge variant="estimate">{status}</Badge>;
@@ -72,6 +82,8 @@ export default function LiffAdminPage() {
   const [userQ, setUserQ] = useState("");
   const [foodQ, setFoodQ] = useState("");
   const [foodTrash, setFoodTrash] = useState(false);
+  const [tab, setTab] = useState<TabId>("overview");
+  const [healthOk, setHealthOk] = useState<boolean | null>(null);
 
   const load = useCallback(
     async (opts?: { userQ?: string; foodQ?: string }) => {
@@ -133,6 +145,26 @@ export default function LiffAdminPage() {
       setLoading(false);
     });
   }, [ready, load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/health")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) setHealthOk(Boolean(d?.ok));
+      })
+      .catch(() => {
+        if (!cancelled) setHealthOk(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ready || forbidden) return;
+    void load();
+  }, [foodTrash]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function runCron(
     job: "daily-plan" | "verify-expiry" | "habit-evening" | "weekly-summary",
@@ -290,9 +322,7 @@ export default function LiffAdminPage() {
     return (
       <main className="flex flex-col gap-6 py-6">
         <Alert variant="error">{error}</Alert>
-        <p className="text-sm text-stone-600">
-          เปิดผ่าน LINE LIFF (path `/liff/admin`) — ต้องมี NEXT_PUBLIC_LIFF_ID
-        </p>
+        <p className="text-sm text-stone-600">เปิดผ่าน LINE LIFF (path `/liff/admin`)</p>
       </main>
     );
   }
@@ -307,264 +337,313 @@ export default function LiffAdminPage() {
   if (forbidden) {
     return (
       <main className="flex flex-col gap-6 py-6">
-        <PageHeader title="FitKub Admin" subtitle={profile?.displayName} />
         <Alert variant="error">ไม่มีสิทธิ์ (ไม่อยู่ใน ADMIN_LINE_USER_IDS)</Alert>
         <Link href="/liff/dashboard" className="text-emerald-800 underline">
-          ไป LIFF ผู้ใช้
+          กลับหน้าผู้ใช้
         </Link>
       </main>
     );
   }
 
   return (
-    <main className="flex flex-col gap-6 py-6">
-      <PageHeader
-        title="FitKub Admin"
-        subtitle={`${profile?.displayName ?? ""} · ${overview?.planDate ? isoToThaiDisplay(overview.planDate) : "—"}`}
-      />
+    <div className="min-h-dvh bg-stone-100 text-stone-900">
+      <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+          <div>
+            <p className="text-xs tracking-[0.14em] text-stone-500">BACK OFFICE</p>
+            <p className="font-semibold text-emerald-950">FitKub Admin</p>
+          </div>
+          <div className="flex items-center gap-3 text-sm">
+            <span className="hidden text-stone-600 sm:inline">{profile?.displayName}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-2.5 py-1 text-xs">
+              <span
+                className={cn(
+                  "size-2 rounded-full",
+                  healthOk === true && "bg-emerald-500",
+                  healthOk === false && "bg-red-500",
+                  healthOk === null && "bg-stone-300",
+                )}
+              />
+              health
+            </span>
+          </div>
+        </div>
+        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 pb-2 md:hidden">
+          {NAV.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={cn(
+                "shrink-0 rounded-full px-3 py-1.5 text-xs font-medium",
+                tab === item.id
+                  ? "bg-emerald-800 text-white"
+                  : "bg-stone-100 text-stone-600",
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </header>
 
-      {loadError && <Alert variant="error">{loadError}</Alert>}
-      {loading && !overview ? <DataLoading label="กำลังโหลดแอดมิน…" /> : null}
+      <div className="mx-auto flex max-w-6xl gap-6 px-4 py-6">
+        <aside className="hidden w-44 shrink-0 md:block">
+          <nav className="sticky top-24 flex flex-col gap-1 rounded-2xl border border-stone-200 bg-white p-2">
+            {NAV.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={cn(
+                  "rounded-xl px-3 py-2.5 text-left text-sm font-medium",
+                  tab === item.id
+                    ? "bg-emerald-800 text-white"
+                    : "text-stone-600 hover:bg-stone-50",
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        </aside>
 
-      {!loading || overview ? (
-        <>
-          <section className="grid grid-cols-2 gap-3">
-            <Card className="flex flex-col gap-1 border-0 bg-[var(--foam)]">
-              <CardDescription>กลุ่ม</CardDescription>
-              <p className="text-2xl font-semibold">{overview?.groupsTotal ?? "—"}</p>
-            </Card>
-            <Card className="flex flex-col gap-1">
-              <CardDescription>active</CardDescription>
-              <p className="text-2xl font-semibold">{overview?.statusCounts?.active ?? 0}</p>
-            </Card>
-            <Card className="flex flex-col gap-1">
-              <CardDescription>ผู้ใช้ / onboard</CardDescription>
-              <p className="text-2xl font-semibold">
-                {overview?.usersTotal ?? "—"} / {overview?.onboardedTotal ?? "—"}
+        <main className="min-w-0 flex-1 flex flex-col gap-4">
+          {loadError && <Alert variant="error">{loadError}</Alert>}
+          {loading && !overview ? <DataLoading label="กำลังโหลดแอดมิน…" /> : null}
+
+          {tab === "overview" ? (
+            <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Card className="flex flex-col gap-1 border-stone-200 bg-white">
+                <CardDescription>กลุ่ม</CardDescription>
+                <p className="text-2xl font-semibold">{overview?.groupsTotal ?? "—"}</p>
+              </Card>
+              <Card className="flex flex-col gap-1 border-stone-200 bg-white">
+                <CardDescription>active</CardDescription>
+                <p className="text-2xl font-semibold">{overview?.statusCounts?.active ?? 0}</p>
+              </Card>
+              <Card className="flex flex-col gap-1 border-stone-200 bg-white">
+                <CardDescription>ผู้ใช้ / onboard</CardDescription>
+                <p className="text-2xl font-semibold">
+                  {overview?.usersTotal ?? "—"} / {overview?.onboardedTotal ?? "—"}
+                </p>
+              </Card>
+              <Card className="flex flex-col gap-1 border-stone-200 bg-white">
+                <CardDescription>อาหารวันนี้</CardDescription>
+                <p className="text-2xl font-semibold">{overview?.foodToday ?? "—"}</p>
+              </Card>
+              <p className="col-span-2 text-xs text-stone-500 lg:col-span-4">
+                แผนวันที่{" "}
+                {overview?.planDate ? isoToThaiDisplay(overview.planDate) : "—"}
               </p>
+            </section>
+          ) : null}
+
+          {tab === "tools" ? (
+            <Card className="flex flex-col gap-3 border-stone-200 bg-white">
+              <CardTitle>Cron tools</CardTitle>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Button disabled={busy} onClick={() => void runCron("daily-plan")}>
+                  {busy ? "กำลังทำงาน…" : "daily-plan"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void runCron("verify-expiry")}
+                >
+                  verify-expiry
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void runCron("habit-evening")}
+                >
+                  habit-evening
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void runCron("weekly-summary")}
+                >
+                  weekly-summary
+                </Button>
+              </div>
+              {cronMsg && <p className="text-sm text-stone-700">{cronMsg}</p>}
             </Card>
-            <Card className="flex flex-col gap-1">
-              <CardDescription>อาหารวันนี้</CardDescription>
-              <p className="text-2xl font-semibold">{overview?.foodToday ?? "—"}</p>
-            </Card>
-          </section>
+          ) : null}
 
-          <Card className="flex flex-col gap-3">
-            <CardTitle>Cron</CardTitle>
-            <div className="grid gap-3 grid-cols-1">
-              <Button disabled={busy} onClick={() => void runCron("daily-plan")}>
-                {busy ? "กำลังทำงาน…" : "ยิง daily-plan (ทุกคน)"}
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void runCron("verify-expiry")}
-              >
-                ยิง verify-expiry
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void runCron("habit-evening")}
-              >
-                ยิง habit-evening
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void runCron("weekly-summary")}
-              >
-                ยิง weekly-summary
-              </Button>
-            </div>
-            {cronMsg && <p className="text-sm text-stone-700">{cronMsg}</p>}
-          </Card>
-
-          <Card className="flex flex-col gap-3">
-            <CardTitle>กลุ่ม</CardTitle>
-            <ul className="flex flex-col gap-2 text-sm">
-              {groups.map((g) => (
-                <li
-                  key={g.id}
-                  className="flex flex-col gap-2 rounded-2xl border border-emerald-100/80 px-3 py-2.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="font-medium">{g.groupName || g.lineGroupId}</span>
-                      <span className="text-xs text-stone-500">
-                        plan {g.plan || "free"}
-                      </span>
+          {tab === "groups" ? (
+            <Card className="flex flex-col gap-3 border-stone-200 bg-white">
+              <CardTitle>กลุ่ม</CardTitle>
+              <ul className="flex flex-col gap-2 text-sm">
+                {groups.map((g) => (
+                  <li
+                    key={g.id}
+                    className="flex flex-col gap-2 rounded-2xl border border-stone-200 px-3 py-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-medium">{g.groupName || g.lineGroupId}</span>
+                        <span className="text-xs text-stone-500">plan {g.plan || "free"}</span>
+                      </div>
+                      {statusBadge(g.status)}
                     </div>
-                    {statusBadge(g.status)}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className="text-xs text-emerald-800 underline"
-                      onClick={() =>
-                        void setGroupPlan(g.id, g.plan === "pro" ? "free" : "pro")
-                      }
-                    >
-                      {g.plan === "pro" ? "→ free" : "→ pro"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className="text-xs text-amber-800 underline"
-                      onClick={() => void groupAction(g.id, "leave")}
-                    >
-                      leave
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className="text-xs text-red-700 underline"
-                      onClick={() => void groupAction(g.id, "reject")}
-                    >
-                      reject
-                    </button>
-                  </div>
-                </li>
-              ))}
-              {groups.length === 0 && <p className="text-stone-500">ยังไม่มีกลุ่ม</p>}
-            </ul>
-          </Card>
-
-          <Card className="flex flex-col gap-3">
-            <CardTitle>ผู้ใช้</CardTitle>
-            <div className="flex gap-2">
-              <Input
-                placeholder="ค้นหาชื่อ / LINE id"
-                value={userQ}
-                onChange={(e) => setUserQ(e.target.value)}
-              />
-              <Button
-                type="button"
-                className="w-auto shrink-0 px-4"
-                disabled={busy}
-                onClick={() => void load({ userQ })}
-              >
-                ค้น
-              </Button>
-            </div>
-            <ul className="flex flex-col gap-2 text-sm">
-              {users.map((u) => (
-                <li
-                  key={u.id}
-                  className="flex flex-col gap-2 rounded-2xl border border-emerald-100/80 px-3 py-2.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="font-medium">{u.displayName || u.lineUserId}</span>
-                      <span className="text-xs text-stone-500">
-                        {u.currentWeightKg ?? "—"} → {u.targetWeightKg ?? "—"} kg
-                      </span>
-                    </div>
-                    <Badge variant={u.onboardingCompleted ? "confirmed" : "estimate"}>
-                      {u.onboardingCompleted ? "onboarded" : "pending"}
-                    </Badge>
-                  </div>
-                  {u.onboardingCompleted ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className="text-left text-xs text-emerald-800 underline"
-                      onClick={() => void pushPlanForUser(u.id)}
-                    >
-                      ส่งแผนวันนี้ (1:1)
-                    </button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </Card>
-
-          <Card className="flex flex-col gap-3">
-            <CardTitle>{foodTrash ? "ถังขยะอาหาร" : "อาหารล่าสุด"}</CardTitle>
-            <div className="flex flex-wrap gap-2">
-              <Input
-                placeholder="ค้นหาชื่ออาหาร / คน"
-                value={foodQ}
-                onChange={(e) => setFoodQ(e.target.value)}
-              />
-              <Button
-                type="button"
-                className="w-auto shrink-0 px-4"
-                disabled={busy}
-                onClick={() => void load({ foodQ })}
-              >
-                ค้น
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                className="w-auto shrink-0 px-4"
-                disabled={busy}
-                onClick={() => {
-                  setFoodTrash((v) => !v);
-                }}
-              >
-                {foodTrash ? "ดูรายการปกติ" : "ถังขยะ"}
-              </Button>
-            </div>
-            <ul className="flex flex-col gap-2 text-sm">
-              {foods.map((f) => (
-                <li
-                  key={f.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-100/80 px-3 py-2.5"
-                >
-                  <div className="flex flex-col gap-0.5">
-                    <span className="font-medium">{f.foodName || "…"}</span>
-                    <span className="text-xs text-stone-500">
-                      {f.displayName || "—"} · ~{f.calories ?? "?"} kcal
-                      {f.loggedAt ? ` · ${toThaiDisplay(f.loggedAt)}` : ""}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant={f.isConfirmed ? "confirmed" : "estimate"}>
-                      {f.isConfirmed ? "ยืนยัน" : "ประมาณ"}
-                    </Badge>
-                    {foodTrash ? (
+                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         disabled={busy}
                         className="text-xs text-emerald-800 underline"
-                        onClick={() => void restoreFood(f.id)}
+                        onClick={() =>
+                          void setGroupPlan(g.id, g.plan === "pro" ? "free" : "pro")
+                        }
                       >
-                        กู้คืน
+                        {g.plan === "pro" ? "→ free" : "→ pro"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="text-xs text-amber-800 underline"
+                        onClick={() => void groupAction(g.id, "leave")}
+                      >
+                        leave
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="text-xs text-red-700 underline"
+                        onClick={() => void groupAction(g.id, "reject")}
+                      >
+                        reject
+                      </button>
+                    </div>
+                  </li>
+                ))}
+                {groups.length === 0 && <p className="text-stone-500">ยังไม่มีกลุ่ม</p>}
+              </ul>
+            </Card>
+          ) : null}
+
+          {tab === "users" ? (
+            <Card className="flex flex-col gap-3 border-stone-200 bg-white">
+              <CardTitle>ผู้ใช้</CardTitle>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="ค้นหาชื่อ / LINE id"
+                  value={userQ}
+                  onChange={(e) => setUserQ(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  className="w-auto shrink-0 px-4"
+                  disabled={busy}
+                  onClick={() => void load({ userQ })}
+                >
+                  ค้น
+                </Button>
+              </div>
+              <ul className="flex flex-col gap-2 text-sm">
+                {users.map((u) => (
+                  <li
+                    key={u.id}
+                    className="flex flex-col gap-2 rounded-2xl border border-stone-200 px-3 py-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-medium">{u.displayName || u.lineUserId}</span>
+                        <span className="text-xs text-stone-500">
+                          {u.currentWeightKg ?? "—"} → {u.targetWeightKg ?? "—"} kg
+                        </span>
+                      </div>
+                      <Badge variant={u.onboardingCompleted ? "confirmed" : "estimate"}>
+                        {u.onboardingCompleted ? "onboarded" : "pending"}
+                      </Badge>
+                    </div>
+                    {u.onboardingCompleted ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="text-left text-xs text-emerald-800 underline"
+                        onClick={() => void pushPlanForUser(u.id)}
+                      >
+                        ส่งแผนวันนี้ (1:1)
                       </button>
                     ) : null}
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className="text-xs text-red-700 underline"
-                      onClick={() => void deleteFood(f.id)}
-                    >
-                      {foodTrash ? "ลบถาวร" : "ลบ"}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Card>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
 
-          <Card className="flex flex-col gap-2">
-            <CardTitle>ลิงก์ LIFF</CardTitle>
-            <div className="flex flex-col gap-2 text-sm">
-              <Link className="text-emerald-800 underline" href="/liff/dashboard">
-                วันนี้
-              </Link>
-              <Link className="text-emerald-800 underline" href="/liff/food">
-                อาหาร
-              </Link>
-              <Link className="text-emerald-800 underline" href="/api/health">
-                /api/health
-              </Link>
-            </div>
-          </Card>
-        </>
-      ) : null}
-    </main>
+          {tab === "food" ? (
+            <Card className="flex flex-col gap-3 border-stone-200 bg-white">
+              <CardTitle>{foodTrash ? "ถังขยะอาหาร" : "อาหารล่าสุด"}</CardTitle>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  placeholder="ค้นหาชื่ออาหาร / คน"
+                  value={foodQ}
+                  onChange={(e) => setFoodQ(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  className="w-auto shrink-0 px-4"
+                  disabled={busy}
+                  onClick={() => void load({ foodQ })}
+                >
+                  ค้น
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-auto shrink-0 px-4"
+                  disabled={busy}
+                  onClick={() => setFoodTrash((v) => !v)}
+                >
+                  {foodTrash ? "ดูรายการปกติ" : "ถังขยะ"}
+                </Button>
+              </div>
+              <ul className="flex flex-col gap-2 text-sm">
+                {foods.map((f) => (
+                  <li
+                    key={f.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-stone-200 px-3 py-2.5"
+                  >
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-medium">{f.foodName || "…"}</span>
+                      <span className="text-xs text-stone-500">
+                        {f.displayName || "—"} · ~{f.calories ?? "?"} แคลอรี
+                        {f.loggedAt ? ` · ${toThaiDisplay(f.loggedAt)}` : ""}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={f.isConfirmed ? "confirmed" : "estimate"}>
+                        {f.isConfirmed ? "ยืนยัน" : "ประมาณ"}
+                      </Badge>
+                      {foodTrash ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="text-xs text-emerald-800 underline"
+                          onClick={() => void restoreFood(f.id)}
+                        >
+                          กู้คืน
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="text-xs text-red-700 underline"
+                        onClick={() => void deleteFood(f.id)}
+                      >
+                        {foodTrash ? "ลบถาวร" : "ลบ"}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+        </main>
+      </div>
+    </div>
   );
 }

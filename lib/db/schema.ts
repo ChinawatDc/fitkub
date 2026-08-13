@@ -98,10 +98,7 @@ export const weightLogs = pgTable(
     note: text("note"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [
-    uniqueIndex("weight_logs_user_date_uidx").on(t.userId, t.loggedAt),
-    index("weight_logs_user_logged_idx").on(t.userId, t.loggedAt),
-  ],
+  (t) => [index("weight_logs_user_logged_idx").on(t.userId, t.loggedAt)],
 );
 
 export const foodLogs = pgTable(

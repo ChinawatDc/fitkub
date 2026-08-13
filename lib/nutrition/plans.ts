@@ -321,17 +321,11 @@ export async function getDayCalorieSummary(userId: string, isoDate = bangkokDate
 export async function upsertWeight(userId: string, weightKg: number) {
   const db = getDb();
   const loggedAt = bangkokDateString();
-  await db
-    .insert(weightLogs)
-    .values({
-      userId,
-      weightKg: String(weightKg),
-      loggedAt,
-    })
-    .onConflictDoUpdate({
-      target: [weightLogs.userId, weightLogs.loggedAt],
-      set: { weightKg: String(weightKg) },
-    });
+  await db.insert(weightLogs).values({
+    userId,
+    weightKg: String(weightKg),
+    loggedAt,
+  });
   await db
     .update(userProfiles)
     .set({ currentWeightKg: String(weightKg), updatedAt: new Date() })

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/liff/empty-state";
 import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { PageHeader } from "@/components/liff/page-header";
@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { fetchAuthed } from "@/lib/liff/fetch-authed";
 import { useLiff } from "@/lib/line/liff";
-import { toThaiDisplay } from "@/lib/thai-date";
+import { isoToThaiDisplay } from "@/lib/thai-date";
+import { bangkokDateKey } from "@/lib/utils";
 
 type ExerciseItem = {
   id: string;
@@ -59,6 +60,16 @@ export default function LiffExercisePage() {
     if (!ready) return;
     void load();
   }, [ready, load]);
+
+  const byDay = useMemo(() => {
+    const map = new Map<string, ExerciseItem[]>();
+    for (const item of items) {
+      const day = bangkokDateKey(item.loggedAt);
+      if (!map.has(day)) map.set(day, []);
+      map.get(day)!.push(item);
+    }
+    return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  }, [items]);
 
   async function onFileChange(file: File | null) {
     if (!file) return;
@@ -108,10 +119,10 @@ export default function LiffExercisePage() {
     <main className="flex flex-col gap-6 py-6">
       <PageHeader
         title="ออกกำลัง"
-        subtitle="อัปโหลดรูปจอเครื่อง / นาฬิกา หรือส่งในแชทส่วนตัว"
+        subtitle="อัปโหลดรูปจอเครื่อง หรือส่งในแชทส่วนตัว · แตะการ์ดเพื่อดู"
       />
 
-      <Card className="flex flex-col gap-3">
+      <Card className="flex flex-col gap-3 border-0 bg-[var(--foam)] p-4">
         <input
           ref={fileRef}
           type="file"
@@ -119,11 +130,7 @@ export default function LiffExercisePage() {
           className="hidden"
           onChange={(e) => void onFileChange(e.target.files?.[0] ?? null)}
         />
-        <Button
-          type="button"
-          disabled={uploading}
-          onClick={() => fileRef.current?.click()}
-        >
+        <Button type="button" disabled={uploading} onClick={() => fileRef.current?.click()}>
           {uploading ? "กำลังวิเคราะห์รูป…" : "อัปโหลดรูปออกกำลัง"}
         </Button>
         {uploadError && <Alert variant="error">{uploadError}</Alert>}
@@ -138,33 +145,40 @@ export default function LiffExercisePage() {
           description="กดอัปโหลดรูปด้านบน หรือในแชทส่วนตัวพิมพ์ /ออกกำลังรูป แล้วส่งรูปจอ"
         />
       ) : (
-        <ul className="flex flex-col gap-3">
-          {items.map((item) => (
-            <li key={item.id}>
-              <Card className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <p className="font-medium text-stone-900">
-                    {item.activityName || "กำลังวิเคราะห์…"}
-                  </p>
-                  <p className="text-xs text-stone-500">
-                    {item.activityType || "—"} · เผา ~{item.caloriesBurned ?? "?"} kcal
-                    {item.durationMin ? ` · ${item.durationMin} นาที` : ""}
-                    {item.loggedAt ? ` · ${toThaiDisplay(item.loggedAt)}` : ""}
-                  </p>
-                  <Badge variant={item.isConfirmed ? "confirmed" : "estimate"}>
-                    {item.isConfirmed ? "ยืนยันแล้ว" : "ประมาณการ"}
-                  </Badge>
-                </div>
-                <Link
-                  href={`/liff/exercise/${item.id}/edit`}
-                  className="shrink-0 text-sm font-medium text-emerald-800 underline"
-                >
-                  แก้ / ลบ
-                </Link>
-              </Card>
-            </li>
+        <div className="flex flex-col gap-8">
+          {byDay.map(([day, dayItems]) => (
+            <section key={day} className="flex flex-col gap-3">
+              <h2 className="text-sm font-semibold tracking-wide text-emerald-900">
+                {isoToThaiDisplay(day)}
+              </h2>
+              <ul className="flex flex-col gap-2">
+                {dayItems.map((item) => (
+                  <li key={item.id}>
+                    <Link
+                      href={`/liff/exercise/${item.id}/edit`}
+                      className="pressable block rounded-2xl border border-emerald-100/80 bg-white/90 px-4 py-3 shadow-[var(--shadow-soft)]"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-stone-900">
+                            {item.activityName || "กำลังวิเคราะห์…"}
+                          </p>
+                          <p className="mt-1 text-sm text-stone-600">
+                            เผา ~{item.caloriesBurned ?? "?"} แคลอรี
+                            {item.durationMin ? ` · ${item.durationMin} นาที` : ""}
+                          </p>
+                        </div>
+                        <Badge variant={item.isConfirmed ? "confirmed" : "estimate"}>
+                          {item.isConfirmed ? "ยืนยันแล้ว" : "ประมาณการ"}
+                        </Badge>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </main>
   );

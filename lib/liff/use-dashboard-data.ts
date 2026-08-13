@@ -27,7 +27,7 @@ export type FoodItem = {
   isConfirmed: boolean;
 };
 
-export type WeightItem = { loggedAt: string; weightKg: string };
+export type WeightItem = { id: string; loggedAt: string; weightKg: string; createdAt?: string };
 
 export type ProfileData = {
   birthDate?: string | null;

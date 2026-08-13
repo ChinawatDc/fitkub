@@ -26,6 +26,8 @@ export default function ExerciseEditPage() {
     imageUrl: null as string | null,
   });
 
+  const [lightbox, setLightbox] = useState(false);
+
   useEffect(() => {
     if (!ready || !id) return;
     async function load() {
@@ -130,10 +132,41 @@ export default function ExerciseEditPage() {
 
   return (
     <main className="flex flex-col gap-6 py-6">
-      <PageHeader title="แก้การออกกำลัง" subtitle="ค่าจากรูปเป็นประมาณการ — แก้ให้ตรงจริง" />
+      <PageHeader title="รายละเอียดออกกำลัง" subtitle="ค่าจากรูปเป็นประมาณการ — แก้ให้ตรงจริง" />
       {form.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={form.imageUrl} alt="" className="max-h-48 w-full rounded-2xl object-cover" />
+        <>
+          <button
+            type="button"
+            className="pressable overflow-hidden rounded-2xl border border-emerald-100/80"
+            onClick={() => setLightbox(true)}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={form.imageUrl}
+              alt=""
+              className="max-h-56 w-full object-cover"
+            />
+            <p className="bg-[var(--foam)] px-3 py-2 text-center text-xs text-stone-500">
+              แตะเพื่อขยายรูป
+            </p>
+          </button>
+          {lightbox ? (
+            <button
+              type="button"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+              onClick={() => setLightbox(false)}
+              aria-label="ปิดรูปขยาย"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={form.imageUrl}
+                alt=""
+                className="max-h-[90dvh] max-w-full object-contain"
+                onClick={(e) => e.stopPropagation()}
+              />
+            </button>
+          ) : null}
+        </>
       ) : null}
       <div className="flex flex-col gap-4">
         <div>
@@ -173,7 +206,7 @@ export default function ExerciseEditPage() {
           />
         </div>
         <div>
-          <Label>แคลอรี่ที่เผา (kcal)</Label>
+          <Label>แคลอรีที่เผา (kcal)</Label>
           <Input
             inputMode="decimal"
             value={form.caloriesBurned}

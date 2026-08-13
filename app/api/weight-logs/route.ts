@@ -11,7 +11,7 @@ export async function GET(req: Request) {
     const db = getDb();
     const items = await db.query.weightLogs.findMany({
       where: eq(weightLogs.userId, user.id),
-      orderBy: [desc(weightLogs.loggedAt)],
+      orderBy: [desc(weightLogs.createdAt)],
       limit: 60,
     });
     return NextResponse.json({ items });

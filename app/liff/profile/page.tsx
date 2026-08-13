@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@/components/liff/empty-state";
 import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { PageHeader } from "@/components/liff/page-header";
@@ -9,7 +9,6 @@ import { ReportRequestButtons } from "@/components/liff/report-request-buttons";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { fetchAuthed } from "@/lib/liff/fetch-authed";
 import { useDashboardSummary, useProfile } from "@/lib/liff/use-dashboard-data";
@@ -23,7 +22,8 @@ import {
   ifEatingHours,
   type IfProtocol,
 } from "@/lib/nutrition/tdee";
-import { toThaiDisplay } from "@/lib/thai-date";
+import { isoToThaiDisplay } from "@/lib/thai-date";
+import { bangkokDateKey } from "@/lib/utils";
 
 const activityLabel: Record<string, string> = {
   sedentary: "นั่งทำงานเป็นหลัก",
@@ -49,37 +49,23 @@ type HabitItem = {
 
 export default function LiffProfilePage() {
   const { ready, error, profile: lineProfile, authHeaders, reLogin } = useLiff();
-  const { profile, error: loadError, loading, reload } = useProfile();
+  const { profile, error: loadError, loading } = useProfile();
   const { summary } = useDashboardSummary();
   const [habits, setHabits] = useState<HabitItem[]>([]);
-  const [prefs, setPrefs] = useState<{
-    dailyPlanEnabled: boolean;
-    habitPingEnabled: boolean;
-    weeklySummaryEnabled: boolean;
-  } | null>(null);
-  const [habitBusy, setHabitBusy] = useState(false);
-  const [habitMsg, setHabitMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
     async function loadHabits() {
-      const [habitRes, prefRes] = await Promise.all([
-        fetchAuthed("/api/habit-logs?days=14", { headers: authHeaders() }, authHeaders, reLogin),
-        fetchAuthed(
-          "/api/notification-prefs",
-          { headers: authHeaders() },
-          authHeaders,
-          reLogin,
-        ),
-      ]);
+      const habitRes = await fetchAuthed(
+        "/api/habit-logs?days=14",
+        { headers: authHeaders() },
+        authHeaders,
+        reLogin,
+      );
       if (habitRes && !cancelled) {
         const data = await habitRes.json();
         if (habitRes.ok) setHabits(data.items || []);
-      }
-      if (prefRes && !cancelled) {
-        const data = await prefRes.json();
-        if (prefRes.ok) setPrefs(data.prefs);
       }
     }
     void loadHabits();
@@ -88,59 +74,15 @@ export default function LiffProfilePage() {
     };
   }, [ready, authHeaders, reLogin]);
 
-  async function toggleHabitPing() {
-    if (!profile) return;
-    setHabitBusy(true);
-    setHabitMsg(null);
-    try {
-      const next = !(profile.habitPingEnabled ?? true);
-      const res = await fetchAuthed(
-        "/api/notification-prefs",
-        {
-          method: "PUT",
-          headers: { ...authHeaders(), "Content-Type": "application/json" },
-          body: JSON.stringify({ habitPingEnabled: next }),
-        },
-        authHeaders,
-        reLogin,
-      );
-      if (!res) return;
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "save failed");
-      await reload();
-      setHabitMsg("บันทึกการแจ้งเตือนนิสัยแล้ว");
-    } catch (e) {
-      setHabitMsg(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
-    } finally {
-      setHabitBusy(false);
+  const habitsByDay = useMemo(() => {
+    const map = new Map<string, HabitItem[]>();
+    for (const h of habits) {
+      const day = bangkokDateKey(h.loggedAt);
+      if (!map.has(day)) map.set(day, []);
+      map.get(day)!.push(h);
     }
-  }
-
-  async function togglePref(key: "dailyPlanEnabled" | "weeklySummaryEnabled", value: boolean) {
-    setHabitBusy(true);
-    setHabitMsg(null);
-    try {
-      const res = await fetchAuthed(
-        "/api/notification-prefs",
-        {
-          method: "PUT",
-          headers: { ...authHeaders(), "Content-Type": "application/json" },
-          body: JSON.stringify({ [key]: value }),
-        },
-        authHeaders,
-        reLogin,
-      );
-      if (!res) return;
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "save failed");
-      setPrefs(data.prefs);
-      setHabitMsg("บันทึกการแจ้งเตือนแล้ว");
-    } catch (e) {
-      setHabitMsg(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
-    } finally {
-      setHabitBusy(false);
-    }
-  }
+    return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  }, [habits]);
 
   if (error) {
     return (
@@ -158,143 +100,153 @@ export default function LiffProfilePage() {
   }
 
   const completed = Boolean(profile?.onboardingCompleted);
-  const pingOn = prefs?.habitPingEnabled ?? profile?.habitPingEnabled ?? true;
 
   return (
     <main className="flex flex-col gap-6 py-6">
       <PageHeader title="ฉัน" subtitle={lineProfile?.displayName} />
 
       {loadError && <Alert variant="error">{loadError}</Alert>}
-      {habitMsg && <Alert variant="info">{habitMsg}</Alert>}
       {loading ? <DataLoading label="กำลังโหลดโปรไฟล์…" /> : null}
 
       {!loading && !profile ? (
         <EmptyState
           title="ยังไม่ได้ตั้งโปรไฟล์"
-          description="กรอกส่วนสูง น้ำหนัก และเป้าหมายเพื่อคำนวณงบแคล"
+          description="กรอกส่วนสูง น้ำหนัก และเป้าหมายเพื่อคำนวณแคลอรี/วัน"
         />
       ) : null}
 
       {!loading && profile ? (
-        <Card className="flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle>เป้าหมาย</CardTitle>
+        <section className="overflow-hidden rounded-2xl border border-emerald-900/10 bg-[var(--foam)]">
+          <div className="flex items-center justify-between border-b border-emerald-900/10 px-4 py-3">
+            <p className="text-sm font-semibold text-emerald-950">เป้าหมาย</p>
             <Badge variant={completed ? "confirmed" : "estimate"}>
               {completed ? "ตั้งค่าแล้ว" : "ยังไม่ครบ"}
             </Badge>
           </div>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="flex flex-col gap-1">
-              <span className="text-stone-500">น้ำหนักปัจจุบัน</span>
-              <span className="font-medium">{profile.currentWeightKg ?? "—"} kg</span>
+          <div className="grid grid-cols-2 gap-px bg-emerald-900/10">
+            <div className="bg-[var(--foam)] px-4 py-4">
+              <p className="text-[10px] uppercase tracking-wider text-stone-500">ปัจจุบัน</p>
+              <p className="mt-1 text-3xl font-semibold text-emerald-950">
+                {profile.currentWeightKg ?? "—"}
+              </p>
+              <p className="text-xs text-stone-500">kg</p>
             </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-stone-500">เป้า</span>
-              <span className="font-medium">{profile.targetWeightKg ?? "—"} kg</span>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-stone-500">ส่วนสูง</span>
-              <span className="font-medium">{profile.heightCm ?? "—"} cm</span>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-stone-500">กิจกรรม</span>
-              <span className="font-medium">
-                {activityLabel[profile.activityLevel || ""] || profile.activityLevel || "—"}
-              </span>
+            <div className="bg-[var(--foam)] px-4 py-4">
+              <p className="text-[10px] uppercase tracking-wider text-stone-500">เป้า</p>
+              <p className="mt-1 text-3xl font-semibold text-emerald-950">
+                {profile.targetWeightKg ?? "—"}
+              </p>
+              <p className="text-xs text-stone-500">kg</p>
             </div>
           </div>
-          {summary?.plan?.tdee || summary?.plan?.calorieBudget ? (
-            <div className="flex flex-col gap-1 border-t border-stone-100 pt-3 text-sm">
-              <CardDescription>
-                TDEE ≈ {summary.plan?.tdee ?? "—"} · งบวันนี้{" "}
-                {summary.plan?.calorieBudget ?? "—"} kcal
-              </CardDescription>
-              {profile.calorieGoalPreset ? (
-                <CardDescription>
-                  พรีเซ็ต: {caloriePresetLabel(profile.calorieGoalPreset)}
-                </CardDescription>
-              ) : null}
-              {profile.eatingStyle ? (
-                <CardDescription>
-                  แบบกิน: {eatingStyleLabel(profile.eatingStyle)}
-                  {profile.eatingStyle === "if" && profile.ifWindowStart
-                    ? ` · IF ${profile.ifProtocol || "16:8"} ${String(profile.ifWindowStart).slice(0, 5)}–${addHoursToTime(String(profile.ifWindowStart).slice(0, 5), ifEatingHours((profile.ifProtocol as IfProtocol) || "16:8"))}`
-                    : ""}
-                </CardDescription>
-              ) : null}
-              {profile.exerciseFrequency || profile.exerciseTypes?.length ? (
-                <CardDescription>
-                  ออกกำลัง: {exerciseFrequencyLabel(profile.exerciseFrequency)} ·{" "}
-                  {exerciseTypesLabel(profile.exerciseTypes)}
-                </CardDescription>
-              ) : null}
+          <div className="grid grid-cols-2 gap-px border-t border-emerald-900/10 bg-emerald-900/10">
+            <div className="bg-[var(--foam)] px-4 py-3">
+              <p className="text-[10px] uppercase tracking-wider text-stone-500">แคลอรี/วัน</p>
+              <p className="mt-1 text-xl font-semibold text-emerald-950">
+                {summary?.plan?.calorieBudget
+                  ? Math.round(Number(summary.plan.calorieBudget))
+                  : "—"}
+              </p>
             </div>
-          ) : null}
-        </Card>
-      ) : null}
-
-      {completed ? (
-        <Card className="flex flex-col gap-3">
-          <CardTitle>การแจ้งเตือน</CardTitle>
-          <CardDescription>แผนเช้า (1:1) · นิสัยเย็น · สรุปสัปดาห์</CardDescription>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={habitBusy}
-            onClick={() =>
-              void togglePref("dailyPlanEnabled", !(prefs?.dailyPlanEnabled ?? true))
-            }
-          >
-            {(prefs?.dailyPlanEnabled ?? true) ? "ปิดแผนเช้า" : "เปิดแผนเช้า"}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={habitBusy || loading}
-            onClick={() => void toggleHabitPing()}
-          >
-            {pingOn ? "ปิด ping เย็น" : "เปิด ping เย็น"}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={habitBusy}
-            onClick={() =>
-              void togglePref("weeklySummaryEnabled", !(prefs?.weeklySummaryEnabled ?? true))
-            }
-          >
-            {(prefs?.weeklySummaryEnabled ?? true) ? "ปิดสรุปสัปดาห์" : "เปิดสรุปสัปดาห์"}
-          </Button>
-        </Card>
-      ) : null}
-
-      {completed ? (
-        <Card className="flex flex-col gap-3">
-          <CardTitle>นิสัยตอนเย็น</CardTitle>
-          <CardDescription>
-            ตอบใน LINE: /น้ำ 8 · /นอน 7 · /ออกกำลัง 30
-          </CardDescription>
-          <ul className="flex flex-col gap-2 text-sm">
-            {habits.slice(0, 12).map((h) => (
-              <li
-                key={h.id}
-                className="flex items-center justify-between rounded-2xl border border-emerald-100/80 px-3 py-2"
-              >
-                <span>
-                  {habitLabel[h.habitType] || h.habitType} · {h.value ?? "—"}
-                  {h.note ? ` (${h.note})` : ""}
-                </span>
-                <span className="text-xs text-stone-500">{toThaiDisplay(h.loggedAt)}</span>
-              </li>
-            ))}
-            {habits.length === 0 ? (
-              <p className="text-stone-500">ยังไม่มีบันทึกนิสัย</p>
+            <div className="bg-[var(--foam)] px-4 py-3">
+              <p className="text-[10px] uppercase tracking-wider text-stone-500">TDEE</p>
+              <p className="mt-1 text-xl font-semibold text-emerald-950">
+                {summary?.plan?.tdee ? Math.round(Number(summary.plan.tdee)) : "—"}
+              </p>
+            </div>
+          </div>
+          <div className="space-y-1 border-t border-emerald-900/10 px-4 py-3 text-sm text-stone-600">
+            <p>
+              ส่วนสูง {profile.heightCm ?? "—"} cm ·{" "}
+              {activityLabel[profile.activityLevel || ""] || profile.activityLevel || "—"}
+            </p>
+            {profile.calorieGoalPreset ? (
+              <p>พรีเซ็ต: {caloriePresetLabel(profile.calorieGoalPreset)}</p>
             ) : null}
-          </ul>
-        </Card>
+            {profile.eatingStyle ? (
+              <p>
+                แบบกิน: {eatingStyleLabel(profile.eatingStyle)}
+                {profile.eatingStyle === "if" && profile.ifWindowStart
+                  ? ` · IF ${profile.ifProtocol || "16:8"} ${String(profile.ifWindowStart).slice(0, 5)}–${addHoursToTime(String(profile.ifWindowStart).slice(0, 5), ifEatingHours((profile.ifProtocol as IfProtocol) || "16:8"))}`
+                  : ""}
+              </p>
+            ) : null}
+            {profile.exerciseFrequency || profile.exerciseTypes?.length ? (
+              <p>
+                ออกกำลัง: {exerciseFrequencyLabel(profile.exerciseFrequency)} ·{" "}
+                {exerciseTypesLabel(profile.exerciseTypes)}
+              </p>
+            ) : null}
+          </div>
+          <div className="border-t border-emerald-900/10 p-4">
+            <Link
+              href="/liff/onboarding"
+              className="inline-flex w-full items-center justify-center rounded-2xl bg-emerald-700 px-4 py-3 text-sm font-medium text-white hover:bg-emerald-800"
+            >
+              {completed ? "แก้ไขโปรไฟล์" : "ตั้งโปรไฟล์"}
+            </Link>
+          </div>
+        </section>
+      ) : null}
+
+      {completed ? (
+        <section className="flex flex-col gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-emerald-950">นิสัยตอนเย็น</h2>
+            <p className="mt-1 text-xs text-stone-500">
+              ตอบในแชทส่วนตัว: /น้ำ 8 · /นอน 7 · /ออกกำลัง 30
+            </p>
+          </div>
+          {habitsByDay.length === 0 ? (
+            <Card className="p-4">
+              <CardDescription>ยังไม่มีบันทึกนิสัย</CardDescription>
+            </Card>
+          ) : (
+            habitsByDay.slice(0, 7).map(([day, dayHabits]) => (
+              <div key={day} className="overflow-hidden rounded-2xl border border-emerald-100/80">
+                <p className="border-b border-emerald-100/80 bg-[var(--foam)] px-3 py-2 text-xs font-medium text-emerald-900">
+                  {isoToThaiDisplay(day)}
+                </p>
+                <div className="grid grid-cols-3 gap-px bg-emerald-900/10">
+                  {(["water", "sleep", "workout"] as const).map((type) => {
+                    const hit = dayHabits.find((h) => h.habitType === type);
+                    return (
+                      <div key={type} className="bg-white px-2 py-3 text-center">
+                        <p className="text-[10px] uppercase tracking-wider text-stone-500">
+                          {habitLabel[type]}
+                        </p>
+                        <p className="mt-1 text-lg font-semibold text-emerald-950">
+                          {hit?.value ?? "—"}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </section>
       ) : null}
 
       {completed ? <ReportRequestButtons /> : null}
+
+      {completed ? (
+        <Card className="overflow-hidden border-0 bg-emerald-900 p-0 text-white">
+          <div className="px-5 py-6">
+            <p className="text-xs tracking-[0.16em] text-emerald-100/80">FITKUB PRO</p>
+            <CardTitle className="mt-2 text-white">ปลดล็อกสำหรับคู่ที่จริงจัง</CardTitle>
+            <CardDescription className="mt-2 text-emerald-50/85">
+              รายงานและสิทธิ์เพิ่มสำหรับกลุ่มที่ต้องการใช้ต่อเนื่อง
+            </CardDescription>
+            <Link
+              href="/liff/billing"
+              className="mt-5 inline-flex items-center justify-center rounded-2xl bg-white px-4 py-3 text-sm font-medium text-emerald-950"
+            >
+              ดูแพ็กเกจ
+            </Link>
+          </div>
+        </Card>
+      ) : null}
 
       {completed ? (
         <Card className="flex flex-col gap-3">
@@ -304,27 +256,14 @@ export default function LiffProfilePage() {
         </Card>
       ) : null}
 
-      {completed ? (
-        <Card className="flex flex-col gap-3">
-          <CardTitle>FitKub Pro</CardTitle>
-          <CardDescription>อัปเกรดกลุ่มเพื่อสมาชิกมากขึ้น</CardDescription>
-          <Link href="/liff/billing" className="block">
-            <Button type="button" variant="secondary">
-              จัดการสมาชิกภาพ
-            </Button>
-          </Link>
-        </Card>
-      ) : null}
-
-      {!loading ? (
-        <Link href="/liff/onboarding" className="block">
-          <Button type="button">{completed ? "แก้ไขโปรไฟล์" : "ตั้งค่าโปรไฟล์"}</Button>
+      {!completed && !loading ? (
+        <Link
+          href="/liff/onboarding"
+          className="inline-flex w-full items-center justify-center rounded-2xl bg-emerald-700 px-4 py-3 text-sm font-medium text-white"
+        >
+          ไปตั้งโปรไฟล์
         </Link>
-      ) : (
-        <Button type="button" disabled>
-          กำลังโหลด…
-        </Button>
-      )}
+      ) : null}
     </main>
   );
 }

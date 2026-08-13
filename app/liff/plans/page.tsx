@@ -89,7 +89,7 @@ function PlansListInner() {
                 <th className="px-3 py-2 font-medium">วันที่</th>
                 <th className="px-2 py-2 text-right font-medium">กิน</th>
                 <th className="px-2 py-2 text-right font-medium">เผา</th>
-                <th className="px-2 py-2 text-right font-medium">งบ</th>
+                <th className="px-2 py-2 text-right font-medium">แคลอรี/วัน</th>
                 <th className="px-3 py-2 text-right font-medium">เหลือ</th>
               </tr>
             </thead>

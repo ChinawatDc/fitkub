@@ -43,12 +43,12 @@ export async function generateDailyMenuWithLlm(
   const prefs = (input.dietaryPreferences || []).join(", ") || "ไม่มี";
   const prompt = `สร้างแผนมื้ออาหารและออกกำลังกายสำหรับวันนี้เป็น JSON เท่านั้น (ภาษาไทยใน suggestion/title/detail):
 {"meals":[{"meal_type":"breakfast|lunch|dinner|snack","suggestion":"...","calories":number,"suggested_time":"HH:MM"}],"workouts":[{"title":"...","minutes":number,"detail":"..."}]}
-งบแคลรวมประมาณ ${input.calorieBudget} kcal
+แคลอรี/วันรวมประมาณ ${input.calorieBudget} kcal
 แบบกิน: ${input.eatingStyle || "normal_controlled"}
 IF: ${input.ifProtocol || "-"} เริ่ม ${input.ifWindowStart || "-"}
 แพ้: ${allergies}
 ความชอบ: ${prefs}
-จำนวนมื้อให้สอดคล้องแบบกิน และรวมแคลใกล้เคียงงบ`;
+จำนวนมื้อให้สอดคล้องแบบกิน และรวมแคลอรีใกล้เคียงแคลอรี/วัน`;
 
   try {
     let text = "";

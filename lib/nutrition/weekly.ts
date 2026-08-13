@@ -125,7 +125,7 @@ export async function generateAndPushWeeklySummaryForUser(userId: string, force 
   const summary = [
     `สรุปสัปดาห์ FitKub (${weekStart} → ${weekEnd})`,
     `สวัสดี ${name}`,
-    `แคลเฉลี่ย ~${avgCal} kcal/วัน${avgBudget != null ? ` (งบ ~${avgBudget})` : ""}`,
+    `แคลอรีเฉลี่ย ~${avgCal} kcal/วัน${avgBudget != null ? ` (แคลอรี/วัน ~${avgBudget})` : ""}`,
     `มื้อที่บันทึก: ${meals} · ยืนยันแล้ว ${confirmed}`,
     wFirst && wLast
       ? `น้ำหนัก: ${wFirst} → ${wLast} kg`

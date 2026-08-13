@@ -185,7 +185,7 @@ export function dmOnboardingButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexM
   return bubble(
     "ตั้งโปรไฟล์ FitKub",
     "เริ่มใช้งาน",
-    "ตั้งโปรไฟล์เพื่อคำนวณงบแคลและรับแผนมื้อในแชทนี้",
+    "ตั้งโปรไฟล์เพื่อคำนวณแคลอรี/วันและรับแผนมื้อในแชทนี้",
     [
       { type: "uri", label: "ตั้งโปรไฟล์", uri: `${baseUrl}/liff/onboarding` },
       { type: "uri", label: "เปิดวันนี้", uri: `${baseUrl}/liff/dashboard` },
@@ -246,7 +246,7 @@ export function dailyPlanFlexMessage(input: {
     },
     {
       type: "text",
-      text: `งบ ~${input.calorieBudget} kcal · TDEE ~${input.tdee}`,
+      text: `แคลอรี/วัน ~${input.calorieBudget} kcal · TDEE ~${input.tdee}`,
       size: "sm",
       color: MUTED,
       margin: "sm",

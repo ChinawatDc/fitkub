@@ -47,7 +47,7 @@ export const CALORIE_GOAL_PRESETS: Array<{
 export const EATING_STYLE_OPTIONS: Array<{ id: EatingStyle; labelTh: string }> = [
   { id: "clean", labelTh: "กินคลีน" },
   { id: "if", labelTh: "กิน IF" },
-  { id: "normal_controlled", labelTh: "กินปกติแต่คุมแคล" },
+  { id: "normal_controlled", labelTh: "กินปกติแต่คุมแคลอรี" },
 ];
 
 export const EXERCISE_FREQUENCY_OPTIONS: Array<{ id: ExerciseFrequency; labelTh: string }> = [
@@ -192,7 +192,7 @@ export function buildDailyPlanSummary(input: {
     .join("\n");
   const lines = [
     `สวัสดี ${input.displayName} — แผนวันนี้จาก FitKub`,
-    `งบแคลอรี่: ${input.calorieBudget} kcal (TDEE ~${input.tdee})`,
+    `แคลอรี/วัน: ${input.calorieBudget} kcal (TDEE ~${input.tdee})`,
   ];
   if (input.ifWindow) {
     lines.push(

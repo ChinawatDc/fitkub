@@ -91,9 +91,9 @@ export function MonthlyReportDocument({ data }: { data: MonthlyReportData }) {
 
   const rows: [string, string][] = [
     [t(data.locale, "ผู้ใช้", "User"), data.displayName],
-    [t(data.locale, "แคลเฉลี่ยต่อวัน", "Avg calories / day"), `~${data.avgCal} kcal`],
+    [t(data.locale, "แคลอรีเฉลี่ยต่อวัน", "Avg calories / day"), `~${data.avgCal} kcal`],
     [
-      t(data.locale, "แคลรวม / จำนวนมื้อ", "Total kcal / meals"),
+      t(data.locale, "แคลอรีรวม / จำนวนมื้อ", "Total kcal / meals"),
       `${Math.round(data.totalCal)} / ${data.meals}`,
     ],
     [t(data.locale, "มื้อที่ยืนยัน", "Confirmed meals"), String(data.confirmed)],

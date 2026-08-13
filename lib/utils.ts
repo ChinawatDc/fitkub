@@ -20,3 +20,13 @@ export function bangkokDateString(d = new Date()) {
     day: "2-digit",
   }).format(d);
 }
+
+/** ISO datetime or date → Bangkok calendar date "YYYY-MM-DD" */
+export function bangkokDateKey(value: string | Date) {
+  const d = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(d.getTime())) {
+    const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(value));
+    return m?.[1] ?? "";
+  }
+  return bangkokDateString(d);
+}

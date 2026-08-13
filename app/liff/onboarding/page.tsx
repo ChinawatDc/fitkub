@@ -113,7 +113,11 @@ export default function OnboardingPage() {
             currentWeightKg:
               p.currentWeightKg != null ? String(p.currentWeightKg) : emptyForm.currentWeightKg,
             startingWeightKg:
-              p.startingWeightKg != null ? String(p.startingWeightKg) : emptyForm.startingWeightKg,
+              p.startingWeightKg != null
+                ? String(p.startingWeightKg)
+                : p.currentWeightKg != null
+                  ? String(p.currentWeightKg)
+                  : emptyForm.startingWeightKg,
             targetWeightKg:
               p.targetWeightKg != null ? String(p.targetWeightKg) : emptyForm.targetWeightKg,
             targetDate: p.targetDate || "",
@@ -194,7 +198,7 @@ export default function OnboardingPage() {
       if (!form.birthDate || !form.heightCm || !form.currentWeightKg) return "กรอกข้อมูลร่างกายให้ครบ";
     }
     if (s === 1) {
-      if (!form.targetWeightKg || !form.calorieGoalPreset) return "เลือกเป้าน้ำหนักและพรีเซ็ตแคล";
+      if (!form.targetWeightKg || !form.calorieGoalPreset) return "เลือกเป้าน้ำหนักและพรีเซ็ตแคลอรี";
     }
     if (s === 2) {
       if (!form.eatingStyle) return "เลือกแบบการกิน";
@@ -218,7 +222,7 @@ export default function OnboardingPage() {
             gender: form.gender,
             heightCm: Number(form.heightCm),
             currentWeightKg: Number(form.currentWeightKg),
-            startingWeightKg: Number(form.startingWeightKg),
+            startingWeightKg: Number(form.startingWeightKg || form.currentWeightKg),
             targetWeightKg: Number(form.targetWeightKg),
             targetDate: form.targetDate || null,
             activityLevel: form.activityLevel,
@@ -267,7 +271,7 @@ export default function OnboardingPage() {
 
   const totalSteps = 4;
   const stepPct = ((step + 1) / totalSteps) * 100;
-  const stepTitles = ["ร่างกาย", "เป้าแคล", "กิน/ออกกำลัง", "ยืนยัน"];
+  const stepTitles = ["ร่างกาย", "แคลอรี/วัน", "กิน/ออกกำลัง", "ยืนยัน"];
 
   return (
     <main className="flex flex-col gap-6 py-6">
@@ -313,17 +317,20 @@ export default function OnboardingPage() {
               value={form.currentWeightKg}
               onChange={(e) => {
                 const v = e.target.value;
-                syncPresetFromTargets(v, form.targetWeightKg);
+                const c = Number(v);
+                const t = Number(form.targetWeightKg);
+                setForm((f) => ({
+                  ...f,
+                  currentWeightKg: v,
+                  startingWeightKg: editing && f.startingWeightKg ? f.startingWeightKg : v,
+                  calorieGoalPreset:
+                    c > 0 && t > 0 ? defaultCalorieGoalPreset(c, t) : f.calorieGoalPreset,
+                }));
               }}
             />
-          </div>
-          <div>
-            <Label>น้ำหนักเริ่มต้น (kg)</Label>
-            <Input
-              inputMode="decimal"
-              value={form.startingWeightKg}
-              onChange={(e) => setForm({ ...form, startingWeightKg: e.target.value })}
-            />
+            <p className="mt-1 text-xs text-stone-500">
+              น้ำหนักเริ่มต้นจะอ้างอิงจากค่านี้ในครั้งแรกโดยอัตโนมัติ
+            </p>
           </div>
         </div>
       )}
@@ -374,13 +381,13 @@ export default function OnboardingPage() {
             <Card className="border-0 bg-[var(--foam)]">
               <CardTitle>TDEE ≈ {preview.tdee} kcal</CardTitle>
               <CardDescription>
-                งบจากพรีเซ็ต ≈ {preview.budget} kcal / วัน
+                แคลอรี/วันจากพรีเซ็ต ≈ {preview.budget} kcal
               </CardDescription>
             </Card>
           ) : null}
 
           <div className="flex flex-col gap-2">
-            <Label>เป้าแคลอรี่</Label>
+            <Label>เป้าแคลอรี</Label>
             <div className="grid grid-cols-1 gap-2">
               {CALORIE_GOAL_PRESETS.map((p) => {
                 const selected = form.calorieGoalPreset === p.id;
@@ -509,35 +516,52 @@ export default function OnboardingPage() {
       )}
 
       {step === 3 && (
-        <Card className="flex flex-col gap-3">
-          <CardTitle>สรุปก่อนบันทึก</CardTitle>
-          <CardDescription>ตรวจดูแล้วกดบันทึกเพื่อสร้างแผนมื้อและออกกำลัง</CardDescription>
-          <ul className="flex flex-col gap-2 text-sm text-stone-800">
-            <li>
-              {genderLabel[form.gender] || form.gender} · สูง {form.heightCm} cm
-            </li>
-            <li>
-              น้ำหนัก {form.currentWeightKg} → เป้า {form.targetWeightKg} kg
-            </li>
-            <li>วันเกิด: {isoToThaiDisplay(form.birthDate)}</li>
-            <li>กิจกรรม: {activityLabel[form.activityLevel] || form.activityLevel}</li>
+        <div className="flex flex-col gap-4">
+          <Card className="border-0 bg-[var(--foam)] p-4">
+            <p className="text-xs font-medium uppercase tracking-wider text-stone-500">ร่างกาย</p>
+            <p className="mt-2 text-lg font-semibold text-emerald-950">
+              {genderLabel[form.gender] || form.gender} · {form.heightCm} cm · {form.currentWeightKg}{" "}
+              kg
+            </p>
+            <p className="mt-1 text-sm text-stone-600">วันเกิด {isoToThaiDisplay(form.birthDate)}</p>
+          </Card>
+          <Card className="border-0 bg-[var(--foam)] p-4">
+            <p className="text-xs font-medium uppercase tracking-wider text-stone-500">เป้าหมาย</p>
+            <p className="mt-2 text-3xl font-semibold text-emerald-950">{form.targetWeightKg} kg</p>
+            <p className="mt-1 text-sm text-stone-600">
+              จาก {form.currentWeightKg} kg
+              {form.targetDate ? ` · ถึง ${isoToThaiDisplay(form.targetDate)}` : ""}
+            </p>
+          </Card>
+          <Card className="border-0 bg-[var(--foam)] p-4">
+            <p className="text-xs font-medium uppercase tracking-wider text-stone-500">แคลอรี/วัน</p>
             {preview ? (
-              <li>
-                TDEE ≈ {preview.tdee} · งบ ≈ {preview.budget} kcal (
-                {caloriePresetLabel(form.calorieGoalPreset)})
-              </li>
-            ) : null}
-            <li>แบบกิน: {eatingStyleLabel(form.eatingStyle)}</li>
-            {form.eatingStyle === "if" && preview?.ifEnd ? (
-              <li>
-                IF {form.ifProtocol}: {form.ifWindowStart}–{preview.ifEnd}
-              </li>
-            ) : null}
-            <li>ออกกำลัง: {exerciseFrequencyLabel(form.exerciseFrequency)}</li>
-            <li>ประเภท: {exerciseTypesLabel(form.exerciseTypes)}</li>
-            {form.targetDate ? <li>วันเป้าหมาย: {isoToThaiDisplay(form.targetDate)}</li> : null}
-          </ul>
-        </Card>
+              <p className="mt-2 text-3xl font-semibold text-emerald-950">{preview.budget}</p>
+            ) : (
+              <p className="mt-2 text-lg text-stone-500">—</p>
+            )}
+            <p className="mt-1 text-sm text-stone-600">
+              {caloriePresetLabel(form.calorieGoalPreset)}
+              {preview ? ` · TDEE ≈ ${preview.tdee}` : ""}
+            </p>
+          </Card>
+          <Card className="flex flex-col gap-2 p-4">
+            <p className="text-xs font-medium uppercase tracking-wider text-stone-500">แบบกิน / ออกกำลัง</p>
+            <p className="text-sm text-stone-800">
+              {eatingStyleLabel(form.eatingStyle)}
+              {form.eatingStyle === "if" && preview?.ifEnd
+                ? ` · IF ${form.ifProtocol} ${form.ifWindowStart}–${preview.ifEnd}`
+                : ""}
+            </p>
+            <p className="text-sm text-stone-800">
+              {exerciseFrequencyLabel(form.exerciseFrequency)} ·{" "}
+              {exerciseTypesLabel(form.exerciseTypes)}
+            </p>
+            <p className="text-sm text-stone-600">
+              กิจกรรม: {activityLabel[form.activityLevel] || form.activityLevel}
+            </p>
+          </Card>
+        </div>
       )}
 
       <div className="flex flex-col gap-3">

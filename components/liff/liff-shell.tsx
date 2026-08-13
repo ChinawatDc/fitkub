@@ -9,15 +9,23 @@ function showBottomNav(pathname: string) {
   if (pathname.startsWith("/liff/onboarding")) return false;
   if (pathname.startsWith("/liff/admin")) return false;
   if (/^\/liff\/food\/[^/]+\/edit/.test(pathname)) return false;
+  if (/^\/liff\/exercise\/[^/]+\/edit/.test(pathname)) return false;
   return true;
 }
 
 export function LiffShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const withNav = showBottomNav(pathname);
+  const isAdmin = pathname.startsWith("/liff/admin");
 
   return (
-    <div className={cn("mx-auto min-h-dvh max-w-md px-4", withNav ? "pb-28" : "pb-8")}>
+    <div
+      className={cn(
+        "min-h-dvh",
+        isAdmin ? "max-w-none px-0" : "mx-auto max-w-md px-4",
+        withNav ? "pb-28" : isAdmin ? "pb-0" : "pb-8",
+      )}
+    >
       {children}
       {withNav ? <BottomNav /> : null}
     </div>
