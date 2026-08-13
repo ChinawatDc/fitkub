@@ -19,7 +19,7 @@
 
 ## Security
 - ห้ามเชื่อ `groupId` จาก client โดยไม่ตรวจสมาชิก + auth LINE
-- Admin แยกจาก member (`ADMIN_LINE_USER_IDS` หรือ role ใน DB)
+- Admin แยกจาก member (`users.is_admin` ใน DB)
 
 ## Test plan
 - [ ] User A มองไม่เห็น food ของ user B คนละกลุ่ม

@@ -1,7 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
-import OpenAI from "openai";
 import { z } from "zod";
-import { env } from "@/lib/env";
+import { getAnthropicClient, getOpenAIClient, resolveLlmProvider } from "@/lib/ai/llm-client";
 import { buildSuggestedPlan, type PlanEngineInput } from "@/lib/nutrition/plan-engine";
 import type { SuggestedPlanPayload } from "@/lib/nutrition/tdee";
 
@@ -52,8 +50,10 @@ IF: ${input.ifProtocol || "-"} เริ่ม ${input.ifWindowStart || "-"}
 
   try {
     let text = "";
-    if (env.openaiApiKey) {
-      const client = new OpenAI({ apiKey: env.openaiApiKey });
+    const provider = resolveLlmProvider();
+    if (provider === "openai") {
+      const client = getOpenAIClient();
+      if (!client) throw new Error("OPENAI_API_KEY not set");
       const response = await client.chat.completions.create({
         model: "gpt-4o-mini",
         response_format: { type: "json_object" },
@@ -68,8 +68,9 @@ IF: ${input.ifProtocol || "-"} เริ่ม ${input.ifWindowStart || "-"}
         max_tokens: 1200,
       });
       text = response.choices[0]?.message?.content || "";
-    } else if (env.anthropicApiKey) {
-      const client = new Anthropic({ apiKey: env.anthropicApiKey });
+    } else if (provider === "anthropic") {
+      const client = getAnthropicClient();
+      if (!client) throw new Error("ANTHROPIC_API_KEY not set");
       const response = await client.messages.create({
         model: "claude-sonnet-4-20250514",
         max_tokens: 1200,

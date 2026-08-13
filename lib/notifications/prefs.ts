@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { notificationPreferences } from "@/lib/db/schema";
+import { notificationPreferences, userProfiles } from "@/lib/db/schema";
 
 export type NotificationPrefs = {
   dailyPlanEnabled: boolean;
@@ -18,12 +18,13 @@ const defaults: NotificationPrefs = {
   timezone: "Asia/Bangkok",
 };
 
-export async function getNotificationPrefs(userId: string): Promise<NotificationPrefs> {
-  const db = getDb();
-  const row = await db.query.notificationPreferences.findFirst({
-    where: eq(notificationPreferences.userId, userId),
-  });
-  if (!row) return { ...defaults };
+function fromRow(row: {
+  dailyPlanEnabled: boolean;
+  habitPingEnabled: boolean;
+  weeklySummaryEnabled: boolean;
+  channel: string;
+  timezone: string;
+}): NotificationPrefs {
   return {
     dailyPlanEnabled: row.dailyPlanEnabled,
     habitPingEnabled: row.habitPingEnabled,
@@ -33,9 +34,48 @@ export async function getNotificationPrefs(userId: string): Promise<Notification
   };
 }
 
+export async function getNotificationPrefs(userId: string): Promise<NotificationPrefs> {
+  const db = getDb();
+  const row = await db.query.notificationPreferences.findFirst({
+    where: eq(notificationPreferences.userId, userId),
+  });
+  if (!row) return { ...defaults };
+  return fromRow(row);
+}
+
+export async function getNotificationPrefsForUsers(
+  userIds: string[],
+): Promise<Map<string, NotificationPrefs>> {
+  const map = new Map<string, NotificationPrefs>();
+  for (const id of userIds) map.set(id, { ...defaults });
+  if (userIds.length === 0) return map;
+
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(notificationPreferences)
+    .where(inArray(notificationPreferences.userId, userIds));
+  for (const row of rows) {
+    map.set(row.userId, fromRow(row));
+  }
+  return map;
+}
+
+/** Single writer for habit ping flag — keeps profile + notification_preferences in sync. */
+export async function setHabitPingEnabled(userId: string, enabled: boolean) {
+  const db = getDb();
+  await db
+    .update(userProfiles)
+    .set({ habitPingEnabled: enabled, updatedAt: new Date() })
+    .where(eq(userProfiles.userId, userId));
+  await upsertNotificationPrefs(userId, { habitPingEnabled: enabled }, { skipProfileSync: true });
+  return enabled;
+}
+
 export async function upsertNotificationPrefs(
   userId: string,
   patch: Partial<NotificationPrefs>,
+  opts?: { skipProfileSync?: boolean },
 ) {
   const db = getDb();
   const current = await getNotificationPrefs(userId);
@@ -54,5 +94,13 @@ export async function upsertNotificationPrefs(
       target: [notificationPreferences.userId],
       set: next,
     });
+
+  if (patch.habitPingEnabled !== undefined && !opts?.skipProfileSync) {
+    await db
+      .update(userProfiles)
+      .set({ habitPingEnabled: patch.habitPingEnabled, updatedAt: new Date() })
+      .where(eq(userProfiles.userId, userId));
+  }
+
   return getNotificationPrefs(userId);
 }

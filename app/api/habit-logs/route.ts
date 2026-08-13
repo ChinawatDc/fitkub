@@ -1,9 +1,17 @@
 import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { apiErrorResponse, zodErrorResponse } from "@/lib/api/http";
 import { getDb } from "@/lib/db/client";
 import { habitLogs } from "@/lib/db/schema";
-import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
-import { upsertHabitLog, type HabitType } from "@/lib/habits";
+import { upsertHabitLog } from "@/lib/habits";
+import { requireLineUser } from "@/lib/line/auth";
+
+const postSchema = z.object({
+  habitType: z.enum(["water", "sleep", "workout"]),
+  value: z.number().min(0).max(1000),
+  note: z.string().trim().max(500).optional(),
+});
 
 export async function GET(req: Request) {
   try {
@@ -19,34 +27,24 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ items });
   } catch (e) {
-    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
-    return lineAuthErrorResponse(e);
+    return apiErrorResponse(e, "habit-logs.get");
   }
 }
 
 export async function POST(req: Request) {
   try {
     const { user } = await requireLineUser(req);
-    const body = (await req.json()) as {
-      habitType?: HabitType;
-      value?: number;
-      note?: string;
-    };
-    if (!body.habitType || body.value == null || !["water", "sleep", "workout"].includes(body.habitType)) {
-      return NextResponse.json({ error: "habitType and value required" }, { status: 400 });
-    }
+    const parsed = postSchema.safeParse(await req.json());
+    if (!parsed.success) return zodErrorResponse(parsed.error);
+    const body = parsed.data;
     const result = await upsertHabitLog({
       userId: user.id,
       habitType: body.habitType,
-      value: Number(body.value),
+      value: body.value,
       note: body.note,
     });
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
-    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "failed" },
-      { status: 400 },
-    );
+    return apiErrorResponse(e, "habit-logs.post");
   }
 }

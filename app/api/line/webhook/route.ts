@@ -1,9 +1,10 @@
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { verifyLineSignature } from "@/lib/line/client";
-import { expireUnverifiedGroups, handleLineEvents } from "@/lib/line/webhook-handlers";
+import { handleLineEvents } from "@/lib/line/webhook-handlers";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -27,15 +28,6 @@ export async function POST(req: Request) {
     })),
   });
   await handleLineEvents(events);
-
-  // Backup for platforms that cannot run */5 cron
-  after(async () => {
-    try {
-      await expireUnverifiedGroups();
-    } catch {
-      /* ignore */
-    }
-  });
 
   return NextResponse.json({ ok: true });
 }

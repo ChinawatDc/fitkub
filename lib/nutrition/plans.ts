@@ -34,6 +34,7 @@ import {
   parseSuggestedPlan,
   type SuggestedPlanPayload,
 } from "@/lib/nutrition/tdee";
+import { hhmmFromTime } from "@/lib/time-hhmm";
 import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
 
 export type GeneratedDailyPlan = {
@@ -44,13 +45,6 @@ export type GeneratedDailyPlan = {
   payload: SuggestedPlanPayload;
   summaryText: string;
 };
-
-function hhmmFromTime(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const m = /^(\d{1,2}):(\d{2})/.exec(value);
-  if (!m) return null;
-  return `${String(Number(m[1])).padStart(2, "0")}:${m[2]}`;
-}
 
 export function toDailyPlanFlex(plan: GeneratedDailyPlan): LineFlexMessage {
   return dailyPlanFlexMessage({
@@ -167,8 +161,8 @@ export async function generateDailyPlanForUser(
   return { planDate, tdee, budget, displayName, payload, summaryText };
 }
 
-/** Load today's plan or generate if missing. */
-export async function getOrCreateTodayPlanForUser(
+/** Load today's plan if it already exists (no generate). */
+export async function getTodayPlanForUser(
   userId: string,
 ): Promise<GeneratedDailyPlan | null> {
   const db = getDb();
@@ -176,18 +170,25 @@ export async function getOrCreateTodayPlanForUser(
   const existing = await db.query.dailyPlans.findFirst({
     where: and(eq(dailyPlans.userId, userId), eq(dailyPlans.planDate, planDate)),
   });
-  if (existing) {
-    const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
-    const payload = parseSuggestedPlan(existing.suggestedMeals);
-    return {
-      planDate: existing.planDate,
-      tdee: Number(existing.tdee || 0),
-      budget: Number(existing.calorieBudget || 0),
-      displayName: user?.displayName || "คุณ",
-      payload,
-      summaryText: existing.summaryText || "",
-    };
-  }
+  if (!existing) return null;
+  const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
+  const payload = parseSuggestedPlan(existing.suggestedMeals);
+  return {
+    planDate: existing.planDate,
+    tdee: Number(existing.tdee || 0),
+    budget: Number(existing.calorieBudget || 0),
+    displayName: user?.displayName || "คุณ",
+    payload,
+    summaryText: existing.summaryText || "",
+  };
+}
+
+/** Load today's plan or generate if missing. */
+export async function getOrCreateTodayPlanForUser(
+  userId: string,
+): Promise<GeneratedDailyPlan | null> {
+  const existing = await getTodayPlanForUser(userId);
+  if (existing) return existing;
   return generateDailyPlanForUser(userId);
 }
 
@@ -227,24 +228,47 @@ export async function pushDailyPlanToUser(
   }
 }
 
-/** @deprecated use pushDailyPlanToUser */
-export async function pushDailyPlanToGroups(userId: string, plan: GeneratedDailyPlan) {
-  const result = await pushDailyPlanToUser(userId, plan);
-  return { groups: 0, ok: result.ok };
+async function dailyPlanAlreadyPushed(userId: string, planDate: string) {
+  const db = getDb();
+  const dayStart = new Date(`${planDate}T00:00:00+07:00`);
+  const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+  const rows = await db
+    .select({ id: notificationLogs.id })
+    .from(notificationLogs)
+    .where(
+      and(
+        eq(notificationLogs.userId, userId),
+        eq(notificationLogs.type, "daily_plan"),
+        eq(notificationLogs.status, "sent"),
+        gte(notificationLogs.sentAt, dayStart),
+        lt(notificationLogs.sentAt, dayEnd),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
-/** Generate plan and push Flex 1:1 (respects notification prefs). */
+/** Generate plan only if missing; push Flex 1:1 if not already sent today. */
 export async function generateAndPushDailyPlanForUser(userId: string) {
   const prefs = await getNotificationPrefs(userId);
   if (!prefs.dailyPlanEnabled) {
     return { skipped: true as const, reason: "prefs_disabled" };
   }
 
-  const plan = await generateDailyPlanForUser(userId);
+  let plan = await getTodayPlanForUser(userId);
+  let generated = false;
+  if (!plan) {
+    plan = await generateDailyPlanForUser(userId);
+    generated = true;
+  }
   if (!plan) return null;
 
+  if (await dailyPlanAlreadyPushed(userId, plan.planDate)) {
+    return { skipped: true as const, reason: "already_pushed", generated, planDate: plan.planDate };
+  }
+
   const push = await pushDailyPlanToUser(userId, plan);
-  return { ...plan, ...push };
+  return { ...plan, ...push, generated };
 }
 
 /** After onboarding: always write today's plan; push 1:1 only if prefs allow. */

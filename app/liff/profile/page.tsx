@@ -5,13 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@/components/liff/empty-state";
 import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { PageHeader } from "@/components/liff/page-header";
-import { ReportRequestButtons } from "@/components/liff/report-request-buttons";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription } from "@/components/ui/card";
 import { fetchAuthed } from "@/lib/liff/fetch-authed";
-import { useDashboardSummary, useProfile } from "@/lib/liff/use-dashboard-data";
+import { useDashboardHome } from "@/lib/liff/use-dashboard-data";
 import { useLiff } from "@/lib/line/liff";
 import {
   addHoursToTime,
@@ -49,8 +47,7 @@ type HabitItem = {
 
 export default function LiffProfilePage() {
   const { ready, error, profile: lineProfile, authHeaders, reLogin } = useLiff();
-  const { profile, error: loadError, loading } = useProfile();
-  const { summary } = useDashboardSummary();
+  const { profile, summary, error: loadError, loading } = useDashboardHome();
   const [habits, setHabits] = useState<HabitItem[]>([]);
 
   useEffect(() => {
@@ -226,34 +223,6 @@ export default function LiffProfilePage() {
             ))
           )}
         </section>
-      ) : null}
-
-      {completed ? <ReportRequestButtons /> : null}
-
-      {completed ? (
-        <Card className="overflow-hidden border-0 bg-emerald-900 p-0 text-white">
-          <div className="px-5 py-6">
-            <p className="text-xs tracking-[0.16em] text-emerald-100/80">สมาชิกภาพ</p>
-            <CardTitle className="mt-2 text-white">แพ็กเกจ Free / Go / Plus / Pro</CardTitle>
-            <CardDescription className="mt-2 text-emerald-50/85">
-              โอนเงินแจ้งแอดมินเพื่ออัปเกรด — สมาชิก PDF และ AI ตามแพ็ก
-            </CardDescription>
-            <Link
-              href="/liff/billing"
-              className="mt-5 inline-flex items-center justify-center rounded-2xl bg-white px-4 py-3 text-sm font-medium text-emerald-950"
-            >
-              ดูแพ็กเกจ
-            </Link>
-          </div>
-        </Card>
-      ) : null}
-
-      {completed ? (
-        <Card className="flex flex-col gap-3">
-          <CardTitle>ธีม</CardTitle>
-          <CardDescription>โหมดสว่าง / มืด ตามระบบหรือเลือกเอง</CardDescription>
-          <ThemeToggle />
-        </Card>
       ) : null}
 
       {!completed && !loading ? (

@@ -1,23 +1,21 @@
+import { eq } from "drizzle-orm";
+import { getDb } from "@/lib/db/client";
+import { users } from "@/lib/db/schema";
 import {
   getBearerToken,
   LineAuthError,
   lineAuthErrorResponse,
   verifyLineIdToken,
 } from "@/lib/line/auth";
+import { upsertUserByLineId } from "@/lib/users";
 
-const DEFAULT_ADMIN_IDS = ["U8ff1c6f206880d64d532b400646bee16"];
-
-export function getAdminLineUserIds(): string[] {
-  const raw = process.env.ADMIN_LINE_USER_IDS?.trim();
-  if (!raw) return DEFAULT_ADMIN_IDS;
-  return raw
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-export function isAdminLineUserId(lineUserId: string): boolean {
-  return getAdminLineUserIds().includes(lineUserId);
+export async function isAdminUserId(userId: string): Promise<boolean> {
+  const db = getDb();
+  const row = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { isAdmin: true },
+  });
+  return Boolean(row?.isAdmin);
 }
 
 export async function assertAdminFromRequest(req: Request) {
@@ -30,13 +28,18 @@ export async function assertAdminFromRequest(req: Request) {
   }
   try {
     const id = await verifyLineIdToken(token);
-    if (!isAdminLineUserId(id.sub)) {
+    const user = await upsertUserByLineId({
+      lineUserId: id.sub,
+      displayName: id.name,
+      pictureUrl: id.picture,
+    });
+    if (!user.isAdmin) {
       throw new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
         headers: { "Content-Type": "application/json" },
       });
     }
-    return id;
+    return { line: id, user };
   } catch (e) {
     if (e instanceof Response) throw e;
     if (e instanceof LineAuthError) {

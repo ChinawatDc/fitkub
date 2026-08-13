@@ -1,9 +1,9 @@
 import Stripe from "stripe";
+import { env } from "@/lib/env";
 
 export function getStripe(): Stripe | null {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) return null;
-  return new Stripe(key);
+  if (!env.stripeSecretKey) return null;
+  return new Stripe(env.stripeSecretKey);
 }
 
 export function requireStripe(): Stripe {
@@ -13,9 +13,9 @@ export function requireStripe(): Stripe {
 }
 
 export function stripePricePro() {
-  return process.env.STRIPE_PRICE_PRO || "";
+  return env.stripePricePro;
 }
 
 export function stripeWebhookSecret() {
-  return process.env.STRIPE_WEBHOOK_SECRET || "";
+  return env.stripeWebhookSecret;
 }

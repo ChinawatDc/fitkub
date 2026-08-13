@@ -1,8 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { apiErrorResponse } from "@/lib/api/http";
 import { getDb } from "@/lib/db/client";
 import { dailyPlans } from "@/lib/db/schema";
-import { lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
+import { requireLineUser } from "@/lib/line/auth";
 import { getDayCalorieSummary } from "@/lib/nutrition/plans";
 
 export const runtime = "nodejs";
@@ -40,6 +41,6 @@ export async function GET(req: Request, { params }: Params) {
       },
     });
   } catch (e) {
-    return lineAuthErrorResponse(e);
+    return apiErrorResponse(e, "plans.by-date");
   }
 }

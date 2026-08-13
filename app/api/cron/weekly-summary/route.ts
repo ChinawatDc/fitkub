@@ -3,6 +3,7 @@ import { assertCronAuthorized } from "@/lib/cron-auth";
 import { runWeeklySummaries } from "@/lib/nutrition/weekly";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function GET(req: Request) {
   try {

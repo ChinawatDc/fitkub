@@ -1,8 +1,9 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { apiErrorResponse } from "@/lib/api/http";
 import { getDb } from "@/lib/db/client";
 import { foodLogs } from "@/lib/db/schema";
-import { lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
+import { requireLineUser } from "@/lib/line/auth";
 import { getDayCalorieSummary } from "@/lib/nutrition/plans";
 import { bangkokDateString } from "@/lib/utils";
 
@@ -11,21 +12,31 @@ export async function GET(req: Request) {
     const { user } = await requireLineUser(req);
     const db = getDb();
     const planDate = bangkokDateString();
-    const summary = await getDayCalorieSummary(user.id, planDate);
-    const recentFood = await db.query.foodLogs.findMany({
-      where: and(eq(foodLogs.userId, user.id), isNull(foodLogs.deletedAt)),
-      limit: 5,
-    });
+    const [summary, recentFood] = await Promise.all([
+      getDayCalorieSummary(user.id, planDate),
+      db
+        .select({ n: count() })
+        .from(foodLogs)
+        .where(and(eq(foodLogs.userId, user.id), isNull(foodLogs.deletedAt))),
+    ]);
+    const plan = summary.plan
+      ? {
+          calorieBudget: summary.plan.calorieBudget,
+          tdee: summary.plan.tdee,
+          summaryText: summary.plan.summaryText,
+          suggestedMeals: summary.plan.suggestedMeals,
+        }
+      : null;
     return NextResponse.json({
       planDate,
-      plan: summary.plan,
+      plan,
       caloriesToday: summary.eaten,
       caloriesBurnedToday: summary.burned,
       caloriesNetToday: summary.net,
       caloriesRemaining: summary.remaining,
-      recentFoodCount: recentFood.length,
+      recentFoodCount: Number(recentFood[0]?.n || 0),
     });
   } catch (e) {
-    return lineAuthErrorResponse(e);
+    return apiErrorResponse(e, "dashboard.summary");
   }
 }

@@ -18,7 +18,7 @@
 | `OPENAI_API_KEY` หรือ `ANTHROPIC_API_KEY` | Vision | |
 | `CRON_SECRET` | สุ่มยาว | cron + Authorization |
 | `SENTRY_DSN` | optional | error reporting V1 |
-| `ADMIN_LINE_USER_IDS` | LINE user id | comma-separated |
+| `users.is_admin` | boolean | promote คนแรกด้วย SQL หลัง migrate; toggle ใน `/liff/admin` |
 
 ## Optional
 | Key | หมายเหตุ |

@@ -1,7 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
-import OpenAI from "openai";
 import { z } from "zod";
-import { env } from "@/lib/env";
+import { getAnthropicClient, getOpenAIClient, resolveLlmProvider } from "@/lib/ai/llm-client";
 
 export const exerciseVisionSchema = z.object({
   activity_type: z.enum(["run", "walk", "bike", "strength", "other"]),
@@ -38,7 +36,8 @@ async function analyzeWithOpenAI(
   imageBytes: Buffer,
   mediaType: "image/jpeg" | "image/png" | "image/gif" | "image/webp",
 ) {
-  const client = new OpenAI({ apiKey: env.openaiApiKey });
+  const client = getOpenAIClient();
+  if (!client) throw new Error("OPENAI_API_KEY not set");
   const dataUrl = `data:${mediaType};base64,${imageBytes.toString("base64")}`;
   const response = await client.chat.completions.create({
     model: "gpt-4o",
@@ -63,7 +62,8 @@ async function analyzeWithAnthropic(
   imageBytes: Buffer,
   mediaType: "image/jpeg" | "image/png" | "image/gif" | "image/webp",
 ) {
-  const client = new Anthropic({ apiKey: env.anthropicApiKey });
+  const client = getAnthropicClient();
+  if (!client) throw new Error("ANTHROPIC_API_KEY not set");
   const response = await client.messages.create({
     model: "claude-sonnet-4-20250514",
     max_tokens: 1024,
@@ -94,11 +94,8 @@ export async function analyzeExerciseImage(
   imageBytes: Buffer,
   mediaType: "image/jpeg" | "image/png" | "image/gif" | "image/webp" = "image/jpeg",
 ): Promise<{ parsed: ExerciseVisionResult; raw: unknown }> {
-  if (env.openaiApiKey) {
-    return analyzeWithOpenAI(imageBytes, mediaType);
-  }
-  if (env.anthropicApiKey) {
-    return analyzeWithAnthropic(imageBytes, mediaType);
-  }
+  const provider = resolveLlmProvider();
+  if (provider === "openai") return analyzeWithOpenAI(imageBytes, mediaType);
+  if (provider === "anthropic") return analyzeWithAnthropic(imageBytes, mediaType);
   throw new Error("Set OPENAI_API_KEY or ANTHROPIC_API_KEY for exercise vision");
 }

@@ -7,15 +7,20 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "@/lib/env";
 
+let r2Client: S3Client | null = null;
+
 function getR2Client() {
-  return new S3Client({
-    region: "auto",
-    endpoint: `https://${env.r2AccountId}.r2.cloudflarestorage.com`,
-    credentials: {
-      accessKeyId: env.r2AccessKeyId,
-      secretAccessKey: env.r2SecretAccessKey,
-    },
-  });
+  if (!r2Client) {
+    r2Client = new S3Client({
+      region: "auto",
+      endpoint: `https://${env.r2AccountId}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: env.r2AccessKeyId,
+        secretAccessKey: env.r2SecretAccessKey,
+      },
+    });
+  }
+  return r2Client;
 }
 
 export async function uploadPrivateObject(

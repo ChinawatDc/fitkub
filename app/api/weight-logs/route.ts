@@ -1,9 +1,15 @@
 import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { apiErrorResponse, zodErrorResponse } from "@/lib/api/http";
 import { getDb } from "@/lib/db/client";
 import { weightLogs } from "@/lib/db/schema";
-import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
+import { requireLineUser } from "@/lib/line/auth";
 import { upsertWeight } from "@/lib/nutrition/plans";
+
+const postSchema = z.object({
+  weightKg: z.number().min(20).max(300),
+});
 
 export async function GET(req: Request) {
   try {
@@ -16,24 +22,18 @@ export async function GET(req: Request) {
     });
     return NextResponse.json({ items });
   } catch (e) {
-    return lineAuthErrorResponse(e);
+    return apiErrorResponse(e, "weight-logs.get");
   }
 }
 
 export async function POST(req: Request) {
   try {
     const { user } = await requireLineUser(req);
-    const body = (await req.json()) as { weightKg?: number };
-    if (body.weightKg == null || Number.isNaN(Number(body.weightKg))) {
-      return NextResponse.json({ error: "weightKg required" }, { status: 400 });
-    }
-    await upsertWeight(user.id, Number(body.weightKg));
+    const parsed = postSchema.safeParse(await req.json());
+    if (!parsed.success) return zodErrorResponse(parsed.error);
+    await upsertWeight(user.id, parsed.data.weightKg);
     return NextResponse.json({ ok: true });
   } catch (e) {
-    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "failed" },
-      { status: 400 },
-    );
+    return apiErrorResponse(e, "weight-logs.post");
   }
 }

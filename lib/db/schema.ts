@@ -17,6 +17,7 @@ export const users = pgTable("users", {
   lineUserId: text("line_user_id").notNull().unique(),
   displayName: text("display_name"),
   pictureUrl: text("picture_url"),
+  isAdmin: boolean("is_admin").default(false).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -118,6 +119,7 @@ export const foodLogs = pgTable(
     carbsG: numeric("carbs_g", { precision: 6, scale: 2 }),
     fatG: numeric("fat_g", { precision: 6, scale: 2 }),
     aiRawResponse: jsonb("ai_raw_response"),
+    lineMessageId: text("line_message_id"),
     isConfirmed: boolean("is_confirmed").default(false).notNull(),
     loggedAt: timestamp("logged_at", { withTimezone: true }).defaultNow().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -126,7 +128,10 @@ export const foodLogs = pgTable(
       onDelete: "set null",
     }),
   },
-  (t) => [index("food_logs_user_logged_idx").on(t.userId, t.loggedAt)],
+  (t) => [
+    index("food_logs_user_logged_idx").on(t.userId, t.loggedAt),
+    uniqueIndex("food_logs_line_message_uidx").on(t.lineMessageId),
+  ],
 );
 
 export const dailyPlans = pgTable(
@@ -251,6 +256,7 @@ export const exerciseLogs = pgTable(
     distanceKm: numeric("distance_km", { precision: 7, scale: 2 }),
     caloriesBurned: numeric("calories_burned", { precision: 7, scale: 2 }),
     aiRawResponse: jsonb("ai_raw_response"),
+    lineMessageId: text("line_message_id"),
     isConfirmed: boolean("is_confirmed").default(false).notNull(),
     loggedAt: timestamp("logged_at", { withTimezone: true }).defaultNow().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -259,7 +265,10 @@ export const exerciseLogs = pgTable(
       onDelete: "set null",
     }),
   },
-  (t) => [index("exercise_logs_user_logged_idx").on(t.userId, t.loggedAt)],
+  (t) => [
+    index("exercise_logs_user_logged_idx").on(t.userId, t.loggedAt),
+    uniqueIndex("exercise_logs_line_message_uidx").on(t.lineMessageId),
+  ],
 );
 
 export const userImageIntents = pgTable("user_image_intents", {

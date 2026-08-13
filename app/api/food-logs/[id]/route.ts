@@ -1,12 +1,23 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { apiErrorResponse, zodErrorResponse } from "@/lib/api/http";
 import { getDb } from "@/lib/db/client";
 import { foodLogs } from "@/lib/db/schema";
 import { deleteFoodLog } from "@/lib/food/delete-log";
-import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
+import { requireLineUser } from "@/lib/line/auth";
 import { getPresignedGetUrl } from "@/lib/r2/client";
 
 type Params = { params: Promise<{ id: string }> };
+
+const patchSchema = z.object({
+  foodName: z.string().trim().min(1).max(200).optional(),
+  mealType: z.enum(["breakfast", "lunch", "dinner", "snack"]).optional(),
+  calories: z.number().min(0).max(10000).optional(),
+  proteinG: z.number().min(0).max(1000).optional(),
+  carbsG: z.number().min(0).max(1000).optional(),
+  fatG: z.number().min(0).max(1000).optional(),
+});
 
 export async function GET(req: Request, { params }: Params) {
   try {
@@ -24,7 +35,7 @@ export async function GET(req: Request, { params }: Params) {
       },
     });
   } catch (e) {
-    return lineAuthErrorResponse(e);
+    return apiErrorResponse(e, "food-logs.get");
   }
 }
 
@@ -32,14 +43,9 @@ export async function PATCH(req: Request, { params }: Params) {
   try {
     const { user } = await requireLineUser(req);
     const { id } = await params;
-    const body = (await req.json()) as {
-      foodName?: string;
-      mealType?: string;
-      calories?: number;
-      proteinG?: number;
-      carbsG?: number;
-      fatG?: number;
-    };
+    const parsed = patchSchema.safeParse(await req.json());
+    if (!parsed.success) return zodErrorResponse(parsed.error);
+    const body = parsed.data;
 
     const db = getDb();
     const existing = await db.query.foodLogs.findFirst({
@@ -63,11 +69,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
     return NextResponse.json({ ok: true, item: updated });
   } catch (e) {
-    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "failed" },
-      { status: 400 },
-    );
+    return apiErrorResponse(e, "food-logs.patch");
   }
 }
 
@@ -83,10 +85,6 @@ export async function DELETE(req: Request, { params }: Params) {
     if (!ok) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json({ ok: true });
   } catch (e) {
-    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "failed" },
-      { status: 400 },
-    );
+    return apiErrorResponse(e, "food-logs.delete");
   }
 }

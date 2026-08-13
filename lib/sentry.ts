@@ -1,3 +1,5 @@
+import { env } from "@/lib/env";
+
 /**
  * Optional Sentry capture via DSN (no SDK required).
  * Scrubs secrets; never pass Authorization / ID tokens.
@@ -10,7 +12,7 @@ export async function captureException(
   const stack = error instanceof Error ? error.stack : undefined;
   console.error("[error]", context?.route || context?.cronJob || "app", message);
 
-  const dsn = process.env.SENTRY_DSN;
+  const dsn = env.sentryDsn;
   if (!dsn) return;
 
   try {

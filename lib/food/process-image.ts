@@ -6,7 +6,8 @@ import { foodAnalysisFlexMessage, pushMessage } from "@/lib/line/client";
 import { foodImageKey, getPresignedGetUrl, uploadPrivateObject } from "@/lib/r2/client";
 import { getAppBaseUrl } from "@/lib/utils";
 
-const PRESIGN_TTL_SEC = 604800; // 7 days for LINE Flex hero fetch
+/** LINE Flex hero fetch window — keep short; Flex is pushed immediately after analysis. */
+const PRESIGN_TTL_SEC = 3600;
 
 export async function processFoodImageJob(input: {
   foodLogId: string;
@@ -77,21 +78,43 @@ export async function processFoodImageJob(input: {
       imageUrl,
     });
 
+    let dmOk = false;
     try {
       await pushMessage(input.lineUserId, [flex]);
+      dmOk = true;
     } catch (e) {
       console.error("food dm push failed", e instanceof Error ? e.message : e);
+      try {
+        await pushMessage(input.lineUserId, [
+          {
+            type: "text",
+            text: [
+              "วิเคราะห์มื้อสำเร็จแล้ว แต่ส่งสรุปในแชทส่วนตัวไม่สำเร็จ",
+              "ลองเปิดแชทกับบอทแล้วส่งรูปใหม่อีกครั้ง",
+              `หรือแก้ค่าในแอป: ${editUrl}`,
+            ].join("\n"),
+          },
+        ]);
+      } catch {
+        /* ignore secondary push */
+      }
     }
 
     if (replyMode === "group_and_dm" && input.lineGroupId) {
       await pushMessage(input.lineGroupId, [
         {
           type: "text",
-          text: [
-            `บันทึกมื้อแล้ว (~${Math.round(parsed.estimated_calories)} kcal โดยประมาณ)`,
-            "รายละเอียดส่งในแชทส่วนตัวกับบอทแล้ว",
-            `แก้ค่า: ${editUrl}`,
-          ].join("\n"),
+          text: dmOk
+            ? [
+                `บันทึกมื้อแล้ว (~${Math.round(parsed.estimated_calories)} kcal โดยประมาณ)`,
+                "รายละเอียดส่งในแชทส่วนตัวกับบอทแล้ว",
+                `แก้ค่า: ${editUrl}`,
+              ].join("\n")
+            : [
+                `บันทึกมื้อแล้ว (~${Math.round(parsed.estimated_calories)} kcal โดยประมาณ)`,
+                "ส่งรายละเอียดในแชทส่วนตัวไม่สำเร็จ — เปิดแชทกับบอทแล้วลองส่งรูปใหม่",
+                `หรือแก้ค่าในแอป: ${editUrl}`,
+              ].join("\n"),
         },
       ]);
     }
@@ -103,26 +126,31 @@ export async function processFoodImageJob(input: {
       payload: {
         foodLogId: log.id,
         calories: parsed.estimated_calories,
-        channel: replyMode === "dm_only" ? "line_1to1" : "line_1to1",
+        channel: "line_1to1",
         replyMode,
+        dmOk,
       },
-      status: "sent",
+      status: dmOk ? "sent" : "failed",
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "analysis failed";
     if (replyMode === "group_and_dm" && input.lineGroupId) {
-      await pushMessage(input.lineGroupId, [
-        {
-          type: "text",
-          text: `วิเคราะห์รูปไม่สำเร็จ: ${msg}\nลองส่งรูปใหม่หรือแก้ด้วยมือทีหลังได้`,
-        },
-      ]);
+      try {
+        await pushMessage(input.lineGroupId, [
+          {
+            type: "text",
+            text: `วิเคราะห์รูปไม่สำเร็จ: ${msg}\nลองส่งรูปใหม่หรือแก้ด้วยมือทีหลังได้`,
+          },
+        ]);
+      } catch {
+        /* ignore */
+      }
     }
     try {
       await pushMessage(input.lineUserId, [
         {
           type: "text",
-          text: `วิเคราะห์รูปไม่สำเร็จ: ${msg}`,
+          text: `วิเคราะห์รูปไม่สำเร็จ: ${msg}\nลองส่งรูปใหม่อีกครั้ง`,
         },
       ]);
     } catch {

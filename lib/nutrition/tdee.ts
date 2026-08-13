@@ -200,7 +200,7 @@ export function buildDailyPlanSummary(input: {
     );
   }
   lines.push("", "แนะนำมื้อ (ประมาณการ):", meals, "", "แนะนำออกกำลังกาย:", workouts);
-  lines.push("", "ส่งรูปอาหารในกลุ่ม LINE ได้เลย — แก้ค่าได้ในแอป");
+  lines.push("", "ส่งรูปอาหารในแชทส่วนตัวกับบอทได้เลย — แก้ค่าได้ในแอป");
   return lines.join("\n");
 }
 

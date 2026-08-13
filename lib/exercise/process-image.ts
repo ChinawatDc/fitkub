@@ -6,7 +6,8 @@ import { exerciseAnalysisFlexMessage, pushMessage } from "@/lib/line/client";
 import { exerciseImageKey, getPresignedGetUrl, uploadPrivateObject } from "@/lib/r2/client";
 import { getAppBaseUrl } from "@/lib/utils";
 
-const PRESIGN_TTL_SEC = 604800;
+/** LINE Flex hero fetch window — keep short; Flex is pushed immediately after analysis. */
+const PRESIGN_TTL_SEC = 3600;
 
 export async function processExerciseImageJob(input: {
   exerciseLogId: string;
@@ -58,6 +59,7 @@ export async function processExerciseImageJob(input: {
       })
       .where(eq(exerciseLogs.id, log.id));
 
+    let dmOk = !notifyLine;
     if (notifyLine) {
       const flex = exerciseAnalysisFlexMessage({
         activityName: parsed.activity_name,
@@ -70,7 +72,27 @@ export async function processExerciseImageJob(input: {
         editUrl,
         imageUrl,
       });
-      await pushMessage(input.lineUserId, [flex]);
+      try {
+        await pushMessage(input.lineUserId, [flex]);
+        dmOk = true;
+      } catch (e) {
+        console.error("exercise dm push failed", e instanceof Error ? e.message : e);
+        try {
+          await pushMessage(input.lineUserId, [
+            {
+              type: "text",
+              text: [
+                "วิเคราะห์ออกกำลังสำเร็จแล้ว แต่ส่งสรุปในแชทส่วนตัวไม่สำเร็จ",
+                "ลองเปิดแชทกับบอทแล้วส่งรูปใหม่อีกครั้ง",
+                `หรือแก้ค่าในแอป: ${editUrl}`,
+              ].join("\n"),
+            },
+          ]);
+        } catch {
+          /* ignore */
+        }
+        dmOk = false;
+      }
     }
 
     await db.insert(notificationLogs).values({
@@ -81,15 +103,19 @@ export async function processExerciseImageJob(input: {
         exerciseLogId: log.id,
         caloriesBurned: parsed.calories_burned,
         channel: notifyLine ? "line_1to1" : "liff_upload",
+        dmOk,
       },
-      status: "sent",
+      status: dmOk ? "sent" : "failed",
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "analysis failed";
     if (notifyLine) {
       try {
         await pushMessage(input.lineUserId, [
-          { type: "text", text: `วิเคราะห์รูปออกกำลังไม่สำเร็จ: ${msg}` },
+          {
+            type: "text",
+            text: `วิเคราะห์รูปออกกำลังไม่สำเร็จ: ${msg}\nลองส่งรูปใหม่อีกครั้ง`,
+          },
         ]);
       } catch {
         /* ignore */

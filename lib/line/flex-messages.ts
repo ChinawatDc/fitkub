@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 import { getAppBaseUrl } from "@/lib/utils";
 
 const MINT = "#047857";
@@ -155,7 +156,7 @@ export function verifyButtonsMessage(text: string, verifyUrl: string): LineFlexM
 
 export function welcomeMemberButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
   const addFriend =
-    process.env.LINE_OA_ADD_FRIEND_URL || `${baseUrl}/liff/onboarding`;
+    env.lineOaAddFriendUrl || `${baseUrl}/liff/onboarding`;
   return bubble(
     "ยินดีต้อนรับ FitKub",
     "ตั้งค่าในแชทส่วนตัว",
@@ -169,7 +170,7 @@ export function welcomeMemberButtonsMessage(baseUrl = getAppBaseUrl()): LineFlex
 
 export function groupReadyButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
   const addFriend =
-    process.env.LINE_OA_ADD_FRIEND_URL || `${baseUrl}/liff/onboarding`;
+    env.lineOaAddFriendUrl || `${baseUrl}/liff/onboarding`;
   return bubble(
     "กลุ่ม FitKub พร้อมใช้",
     "กลุ่มพร้อมใช้แล้ว",

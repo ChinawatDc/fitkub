@@ -38,6 +38,7 @@ type UserItem = {
   id: string;
   lineUserId: string;
   displayName: string | null;
+  isAdmin?: boolean;
   onboardingCompleted: boolean;
   currentWeightKg: string | null;
   targetWeightKg: string | null;
@@ -220,6 +221,30 @@ export default function LiffAdminPage() {
     }
   }
 
+  async function setUserAdmin(userId: string, isAdmin: boolean) {
+    setBusy(true);
+    try {
+      const res = await fetchAuthed(
+        "/api/admin/users",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: JSON.stringify({ userId, isAdmin }),
+        },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "update failed");
+      await load();
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "update failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function setGroupPlan(groupId: string, plan: "free" | "go" | "plus" | "pro") {
     setBusy(true);
     try {
@@ -338,7 +363,7 @@ export default function LiffAdminPage() {
   if (forbidden) {
     return (
       <main className="flex flex-col gap-6 py-6">
-        <Alert variant="error">ไม่มีสิทธิ์ (ไม่อยู่ใน ADMIN_LINE_USER_IDS)</Alert>
+        <Alert variant="error">ไม่มีสิทธิ์ admin (users.is_admin)</Alert>
         <Link href="/liff/dashboard" className="text-emerald-800 underline">
           กลับหน้าผู้ใช้
         </Link>
@@ -562,20 +587,33 @@ export default function LiffAdminPage() {
                           {u.currentWeightKg ?? "—"} → {u.targetWeightKg ?? "—"} kg
                         </span>
                       </div>
-                      <Badge variant={u.onboardingCompleted ? "confirmed" : "estimate"}>
-                        {u.onboardingCompleted ? "onboarded" : "pending"}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {u.isAdmin ? <Badge variant="confirmed">admin</Badge> : null}
+                        <Badge variant={u.onboardingCompleted ? "confirmed" : "estimate"}>
+                          {u.onboardingCompleted ? "onboarded" : "pending"}
+                        </Badge>
+                      </div>
                     </div>
-                    {u.onboardingCompleted ? (
+                    <div className="flex flex-wrap gap-3">
                       <button
                         type="button"
                         disabled={busy}
                         className="text-left text-xs text-emerald-800 underline"
-                        onClick={() => void pushPlanForUser(u.id)}
+                        onClick={() => void setUserAdmin(u.id, !u.isAdmin)}
                       >
-                        ส่งแผนวันนี้ (1:1)
+                        {u.isAdmin ? "ถอด admin" : "ตั้งเป็น admin"}
                       </button>
-                    ) : null}
+                      {u.onboardingCompleted ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="text-left text-xs text-emerald-800 underline"
+                          onClick={() => void pushPlanForUser(u.id)}
+                        >
+                          ส่งแผนวันนี้ (1:1)
+                        </button>
+                      ) : null}
+                    </div>
                   </li>
                 ))}
               </ul>

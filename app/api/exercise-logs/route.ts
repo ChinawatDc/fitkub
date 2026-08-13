@@ -1,8 +1,9 @@
 import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { apiErrorResponse } from "@/lib/api/http";
 import { getDb } from "@/lib/db/client";
 import { exerciseLogs } from "@/lib/db/schema";
-import { lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
+import { requireLineUser } from "@/lib/line/auth";
 import { getPresignedGetUrl } from "@/lib/r2/client";
 
 export async function GET(req: Request) {
@@ -31,6 +32,6 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ items: withUrls });
   } catch (e) {
-    return lineAuthErrorResponse(e);
+    return apiErrorResponse(e, "exercise-logs.list");
   }
 }

@@ -24,7 +24,7 @@
 ## Cron ไม่ยิง / ไม่ได้แผนเช้า
 - Vercel Cron + `CRON_SECRET`
 - ยิงมือ: `Authorization: Bearer $CRON_SECRET` → `/api/cron/daily-plan`
-- หรือจาก Admin `/dashboard` (LINE ใน `ADMIN_LINE_USER_IDS`)
+- หรือจาก Admin `/liff/admin` (ต้องมี `users.is_admin = true`)
 - User ต้อง `onboarding_completed = true`
 
 ## รูปอาหารไม่ตอบ / ค้าง

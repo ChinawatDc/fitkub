@@ -11,7 +11,7 @@ import {
   weightLogs,
 } from "@/lib/db/schema";
 import { pushMessage } from "@/lib/line/client";
-import { getNotificationPrefs } from "@/lib/notifications/prefs";
+import { getNotificationPrefs, getNotificationPrefsForUsers } from "@/lib/notifications/prefs";
 import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
 
@@ -37,7 +37,11 @@ export function isBangkokSunday(d = new Date()) {
   return new Date(`${today}T12:00:00+07:00`).getDay() === 0;
 }
 
-export async function generateAndPushWeeklySummaryForUser(userId: string, force = false) {
+export async function generateAndPushWeeklySummaryForUser(
+  userId: string,
+  force = false,
+  prefsOverride?: Awaited<ReturnType<typeof getNotificationPrefs>>,
+) {
   const db = getDb();
   const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
   const profile = await db.query.userProfiles.findFirst({
@@ -45,7 +49,7 @@ export async function generateAndPushWeeklySummaryForUser(userId: string, force 
   });
   if (!user || !profile?.onboardingCompleted) return null;
 
-  const prefs = await getNotificationPrefs(userId);
+  const prefs = prefsOverride ?? (await getNotificationPrefs(userId));
   if (!prefs.weeklySummaryEnabled) {
     return { skipped: true as const, reason: "prefs_disabled" };
   }
@@ -190,10 +194,11 @@ export async function runWeeklySummaries(opts?: { force?: boolean; onlyIfSunday?
   const profiles = await db.query.userProfiles.findMany({
     where: eq(userProfiles.onboardingCompleted, true),
   });
+  const prefsByUser = await getNotificationPrefsForUsers(profiles.map((p) => p.userId));
   const results: Array<{ userId: string; ok: boolean; error?: string }> = [];
   for (const p of profiles) {
     try {
-      await generateAndPushWeeklySummaryForUser(p.userId, opts?.force);
+      await generateAndPushWeeklySummaryForUser(p.userId, opts?.force, prefsByUser.get(p.userId));
       results.push({ userId: p.userId, ok: true });
     } catch (e) {
       results.push({

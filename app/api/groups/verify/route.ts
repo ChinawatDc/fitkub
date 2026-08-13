@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db/client";
 import { groupMembers, lineGroups } from "@/lib/db/schema";
 import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
 import { groupReadyButtonsMessage, pushMessage } from "@/lib/line/client";
+import { captureException } from "@/lib/sentry";
 import { assertCanAddMember, TenantError } from "@/lib/tenant";
 
 export async function POST(req: Request) {
@@ -35,14 +36,6 @@ export async function POST(req: Request) {
 
     const wasPending = group.status !== "active";
 
-    await db
-      .update(lineGroups)
-      .set({
-        status: "active",
-        verifiedAt: new Date(),
-      })
-      .where(eq(lineGroups.id, group.id));
-
     const existingMember = await db.query.groupMembers.findFirst({
       where: and(eq(groupMembers.groupId, group.id), eq(groupMembers.userId, user.id)),
     });
@@ -53,6 +46,16 @@ export async function POST(req: Request) {
         userId: user.id,
         role: wasPending ? "owner" : "member",
       });
+    }
+
+    if (wasPending) {
+      await db
+        .update(lineGroups)
+        .set({
+          status: "active",
+          verifiedAt: new Date(),
+        })
+        .where(eq(lineGroups.id, group.id));
     }
 
     await trackEvent("group_verified", { userId: user.id, groupId: group.id });
@@ -78,9 +81,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: e.message }, { status: e.status });
     }
     if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
+    await captureException(e, { route: "groups.verify" });
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "verify failed" },
-      { status: 401 },
+      { status: 500 },
     );
   }
 }

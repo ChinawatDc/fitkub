@@ -4,13 +4,12 @@ import { DaySummaryPanel } from "@/components/liff/day-summary-panel";
 import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { PageHeader } from "@/components/liff/page-header";
 import { Alert } from "@/components/ui/alert";
-import { useDashboardSummary, useProfile } from "@/lib/liff/use-dashboard-data";
+import { useDashboardHome } from "@/lib/liff/use-dashboard-data";
 import { useLiff } from "@/lib/line/liff";
 
 export default function LiffDashboardPage() {
   const { ready, error, profile } = useLiff();
-  const { summary, error: loadError, loading } = useDashboardSummary();
-  const { profile: userProfile } = useProfile();
+  const { summary, profile: userProfile, error: loadError, loading } = useDashboardHome();
 
   if (error) {
     return (

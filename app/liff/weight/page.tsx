@@ -140,16 +140,20 @@ export default function LiffWeightPage() {
 
           <Card className="flex flex-col gap-3">
             <CardTitle>แนวโน้ม</CardTitle>
-            <div className="flex h-28 items-end gap-1 rounded-2xl bg-[var(--foam)] p-3">
+            <div className="flex h-28 items-end gap-1.5 rounded-2xl bg-[var(--foam)] p-3">
               {chart.map((w) => {
                 const v = Number(w.weightKg);
-                const h = maxW === minW ? 50 : ((v - minW) / (maxW - minW)) * 80 + 10;
+                const barPx =
+                  maxW === minW ? 56 : Math.round(((v - minW) / (maxW - minW)) * 72 + 12);
                 return (
-                  <div key={w.id || `${w.loggedAt}-${w.weightKg}`} className="flex flex-1 flex-col items-center gap-1">
+                  <div
+                    key={w.id || `${w.loggedAt}-${w.weightKg}`}
+                    className="flex h-full min-w-0 flex-1 flex-col justify-end"
+                    title={`${toThaiDisplay(w.loggedAt)}: ${w.weightKg} kg`}
+                  >
                     <div
-                      className="w-full rounded-t bg-emerald-600"
-                      style={{ height: `${h}%` }}
-                      title={`${toThaiDisplay(w.loggedAt)}: ${w.weightKg}`}
+                      className="w-full rounded-t-md bg-emerald-600"
+                      style={{ height: `${barPx}px` }}
                     />
                   </div>
                 );

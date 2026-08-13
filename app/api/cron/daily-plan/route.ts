@@ -7,6 +7,25 @@ import { expireUnverifiedGroups } from "@/lib/line/webhook-handlers";
 import { generateAndPushDailyPlanForUser } from "@/lib/nutrition/plans";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
+
+async function mapPool<T, R>(
+  items: T[],
+  concurrency: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i]);
+    }
+  }
+  const n = Math.max(1, Math.min(concurrency, items.length || 1));
+  await Promise.all(Array.from({ length: n }, () => worker()));
+  return results;
+}
 
 export async function GET(req: Request) {
   try {
@@ -23,19 +42,24 @@ export async function GET(req: Request) {
     where: eq(userProfiles.onboardingCompleted, true),
   });
 
-  const results: Array<{ userId: string; ok: boolean; error?: string }> = [];
-  for (const p of profiles) {
+  const results = await mapPool(profiles, 3, async (p) => {
     try {
-      await generateAndPushDailyPlanForUser(p.userId);
-      results.push({ userId: p.userId, ok: true });
-    } catch (e) {
-      results.push({
+      const out = await generateAndPushDailyPlanForUser(p.userId);
+      return {
         userId: p.userId,
-        ok: false,
+        ok: true as const,
+        skipped: out && "skipped" in out ? out.skipped : false,
+        reason: out && "reason" in out ? out.reason : undefined,
+        generated: out && "generated" in out ? out.generated : undefined,
+      };
+    } catch (e) {
+      return {
+        userId: p.userId,
+        ok: false as const,
         error: e instanceof Error ? e.message : "failed",
-      });
+      };
     }
-  }
+  });
 
   return NextResponse.json({
     ok: true,

@@ -94,13 +94,25 @@ export async function getGroupSummary(groupId: string): Promise<{
   return lineFetch(`/group/${encodeURIComponent(groupId)}/summary`);
 }
 
-export async function downloadMessageContent(messageId: string): Promise<Buffer> {
+export async function downloadMessageContent(
+  messageId: string,
+  opts?: { maxBytes?: number },
+): Promise<Buffer> {
+  const maxBytes = opts?.maxBytes ?? 4 * 1024 * 1024;
   const res = await fetch(`${LINE_API}/message/${encodeURIComponent(messageId)}/content`, {
     headers: { Authorization: `Bearer ${env.lineChannelAccessToken}` },
   });
   if (!res.ok) {
     throw new Error(`LINE content download failed: ${res.status}`);
   }
+  const len = Number(res.headers.get("content-length") || 0);
+  if (len > maxBytes) {
+    throw new Error(`รูปใหญ่เกิน ${Math.round(maxBytes / (1024 * 1024))}MB — ส่งรูปที่เล็กกว่า`);
+  }
   const ab = await res.arrayBuffer();
-  return Buffer.from(ab);
+  const buf = Buffer.from(ab);
+  if (buf.byteLength > maxBytes) {
+    throw new Error(`รูปใหญ่เกิน ${Math.round(maxBytes / (1024 * 1024))}MB — ส่งรูปที่เล็กกว่า`);
+  }
+  return buf;
 }

@@ -1,20 +1,14 @@
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { habitLogs, notificationLogs, userProfiles, users } from "@/lib/db/schema";
 import { pushMessage } from "@/lib/line/client";
-import { getNotificationPrefs } from "@/lib/notifications/prefs";
+import { getNotificationPrefsForUsers } from "@/lib/notifications/prefs";
 import { shouldRemindIfWindowClose } from "@/lib/nutrition/plan-engine";
 import { addHoursToTime, ifEatingHours, type IfProtocol } from "@/lib/nutrition/tdee";
+import { hhmmFromTime } from "@/lib/time-hhmm";
 import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
 
 export type HabitType = "water" | "sleep" | "workout";
-
-function hhmmFromTime(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const m = /^(\d{1,2}):(\d{2})/.exec(value);
-  if (!m) return null;
-  return `${String(Number(m[1])).padStart(2, "0")}:${m[2]}`;
-}
 
 export async function upsertHabitLog(input: {
   userId: string;
@@ -75,27 +69,48 @@ export function habitConfirmText(habitType: HabitType, value: number, note?: str
 
 export async function sendHabitEveningPings() {
   const db = getDb();
+  // Prefer notification_preferences.habit_ping_enabled (profile column is legacy mirror)
   const profiles = await db.query.userProfiles.findMany({
-    where: and(eq(userProfiles.onboardingCompleted, true), eq(userProfiles.habitPingEnabled, true)),
+    where: eq(userProfiles.onboardingCompleted, true),
   });
 
   const results: Array<{ userId: string; ok: boolean; error?: string }> = [];
   const today = bangkokDateString();
   const base = getAppBaseUrl();
+  const userIds = profiles.map((p) => p.userId);
+
+  if (userIds.length === 0) {
+    return { count: 0, results };
+  }
+
+  const [prefsByUser, userRows, habitRows] = await Promise.all([
+    getNotificationPrefsForUsers(userIds),
+    db.select().from(users).where(inArray(users.id, userIds)),
+    db
+      .select()
+      .from(habitLogs)
+      .where(and(inArray(habitLogs.userId, userIds), eq(habitLogs.loggedAt, today))),
+  ]);
+
+  const usersById = new Map(userRows.map((u) => [u.id, u]));
+  const habitsByUser = new Map<string, typeof habitRows>();
+  for (const h of habitRows) {
+    const list = habitsByUser.get(h.userId) || [];
+    list.push(h);
+    habitsByUser.set(h.userId, list);
+  }
 
   for (const p of profiles) {
-    const prefs = await getNotificationPrefs(p.userId);
-    if (!prefs.habitPingEnabled || !p.habitPingEnabled) {
+    const prefs = prefsByUser.get(p.userId);
+    if (!prefs?.habitPingEnabled) {
       results.push({ userId: p.userId, ok: true, error: "skipped_prefs" });
       continue;
     }
 
-    const user = await db.query.users.findFirst({ where: eq(users.id, p.userId) });
+    const user = usersById.get(p.userId);
     if (!user) continue;
 
-    const existing = await db.query.habitLogs.findMany({
-      where: and(eq(habitLogs.userId, p.userId), eq(habitLogs.loggedAt, today)),
-    });
+    const existing = habitsByUser.get(p.userId) || [];
     const have = new Set(existing.map((h) => h.habitType));
     const missing: string[] = [];
     if (!have.has("water")) missing.push("น้ำ");

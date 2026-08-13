@@ -1,12 +1,23 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { apiErrorResponse, zodErrorResponse } from "@/lib/api/http";
 import { getDb } from "@/lib/db/client";
 import { exerciseLogs } from "@/lib/db/schema";
 import { processExerciseImageJob } from "@/lib/exercise/process-image";
-import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
+import { requireLineUser } from "@/lib/line/auth";
 import { entitlementBlockReason, exerciseUploadBlockReason, listActiveGroupsForUser } from "@/lib/tenant";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
+
+const uploadMetaSchema = z.object({
+  fileName: z.string().max(255).optional(),
+  contentType: z
+    .string()
+    .regex(/^image\/(jpeg|jpg|png|webp|gif)$/i, "ต้องเป็นไฟล์รูป")
+    .optional(),
+  size: z.number().int().positive().max(8 * 1024 * 1024).optional(),
+});
 
 export async function POST(req: Request) {
   try {
@@ -16,6 +27,13 @@ export async function POST(req: Request) {
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "file required" }, { status: 400 });
     }
+
+    const meta = uploadMetaSchema.safeParse({
+      fileName: file.name || undefined,
+      contentType: file.type || undefined,
+      size: file.size,
+    });
+    if (!meta.success) return zodErrorResponse(meta.error);
     if (!file.type.startsWith("image/")) {
       return NextResponse.json({ error: "ต้องเป็นไฟล์รูป" }, { status: 400 });
     }
@@ -61,10 +79,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ok: true, id: log.id });
   } catch (e) {
-    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "upload failed" },
-      { status: 400 },
-    );
+    return apiErrorResponse(e, "exercise-logs.upload");
   }
 }

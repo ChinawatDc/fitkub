@@ -48,6 +48,52 @@ export type ProfileData = {
   habitPingEnabled?: boolean | null;
 };
 
+export function useDashboardHome() {
+  const { ready, authHeaders, reLogin } = useLiff();
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      try {
+        const headers = authHeaders();
+        const [summaryRes, profileRes] = await Promise.all([
+          fetchAuthed("/api/dashboard/summary", { headers }, authHeaders, reLogin),
+          fetchAuthed("/api/profile", { headers }, authHeaders, reLogin),
+        ]);
+        if (!summaryRes || !profileRes) return;
+
+        const [summaryData, profileData] = await Promise.all([
+          summaryRes.json(),
+          profileRes.json(),
+        ]);
+        if (!summaryRes.ok) throw new Error(summaryData.error || "load summary failed");
+        if (!profileRes.ok) throw new Error(profileData.error || "load profile failed");
+        if (!cancelled) {
+          setSummary(summaryData);
+          setProfile(profileData.profile ?? null);
+          setError(null);
+        }
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : "load failed");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, authHeaders, reLogin]);
+
+  return { summary, profile, error, loading };
+}
+
 export function useDashboardSummary() {
   const { ready, authHeaders, reLogin } = useLiff();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);

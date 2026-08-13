@@ -7,14 +7,15 @@
 
 ## 1. ภาพรวมระบบ
 
-FitKub เป็นระบบช่วยลดน้ำหนัก วางแผนชีวิตประจำวัน และคำนวณโภชนาการ สำหรับกลุ่มเล็ก (เริ่มต้น 2 คน คือคู่รัก) โดยเชื่อมกับ LINE Group ให้สมาชิกส่งรูปอาหารเข้ากลุ่มแล้วระบบวิเคราะห์แคลอรี่อัตโนมัติ พร้อมส่งแผนประจำวันทุกเช้าผ่าน LINE
+FitKub เป็นระบบช่วยลดน้ำหนัก วางแผนชีวิตประจำวัน และคำนวณโภชนาการ สำหรับกลุ่มเล็ก (เริ่มต้น 2 คน คือคู่รัก) โดยเชื่อมกับ LINE: กลุ่มใช้ยืนยันสมาชิก / ชวนแอด OA; สมาชิกส่งรูปอาหารและรับแผนในแชทส่วนตัว (1:1) กับ OA
 
 **ผู้ใช้กลุ่มเป้าหมาย:** เริ่มต้น 2 คน (ปิด ไม่เปิด public) ออกแบบให้ขยายเป็นหลายกลุ่มได้ในอนาคตแต่ไม่ต้อง over-engineer ตั้งแต่แรก
 
 **หลักการออกแบบ:**
 - Mobile-first (ผู้ใช้จะเปิดผ่านมือถือเป็นหลัก ผ่าน LINE LIFF)
-- ทำให้ "การบันทึก" ง่ายที่สุด (ส่งรูปในกลุ่ม LINE ต้องเป็นวิธีหลัก ไม่ใช่ต้องเปิดเว็บทุกครั้ง)
-- Privacy: กลุ่มไหนไม่ได้รับอนุญาต ต้องไม่ให้บอทอยู่ในกลุ่มได้
+- ทำให้ "การบันทึก" ง่ายที่สุด (ส่งรูปในแชทส่วนตัวกับ OA เป็นทางหลัก — ไม่ต้องเปิดเว็บทุกครั้ง)
+- Privacy: กลุ่มเงียบ (ไม่วิเคราะห์รูป/ไม่ตอบคำสั่งแผนในกลุ่ม); แผนและผลวิเคราะห์ไป 1:1 — ดู `docs/02-v0.1.x-stabilize/group-vs-dm-privacy.md`
+- กลุ่มไหนไม่ได้รับอนุญาต ต้องไม่ให้บอทอยู่ในกลุ่มได้
 - เริ่มจาก MVP ที่ "ใช้งานได้จริงกับคน 2 คน" ก่อน ค่อยขยาย
 
 ---
@@ -40,34 +41,24 @@ FitKub เป็นระบบช่วยลดน้ำหนัก วาง
 ## 3. Architecture Overview
 
 ```
-[LINE Group] --image/message--> [LINE Webhook: /api/line/webhook]
-                                        |
-                                        v
-                              [Verify group is allowed?]
+[LINE Group] --join/member/CTA--> [Webhook] → verify / ชวนแอด OA (กลุ่มเงียบ)
+[LINE 1:1 OA] --image/commands--> [LINE Webhook: /api/line/webhook]
                                         |
                          +--------------+--------------+
                          |                             |
-                 [Text message]                [Image message]
+                 [Text: /แผน /น้ำหนัก…]        [Image: food/exercise]
                          |                             |
-                 [Command handler]         [Download image from LINE]
+                 [Command handler]         [Download → R2 → Vision]
                                                         |
-                                            [Upload to R2 (raw)]
+                                        [Save food_log / exercise_log]
                                                         |
-                                        [Queue: analyze-food job]
-                                                        |
-                                    [Claude Vision API: estimate nutrition]
-                                                        |
-                                        [Save food_log to Postgres]
-                                                        |
-                                    [Reply to LINE group: สรุปแคล + ปุ่มแก้ไข]
+                                    [Push Flex สรุปในแชทส่วนตัว 1:1]
 
-[Cron 06:00 daily] --> [/api/cron/daily-plan]
+[Cron ~06:30] --> [/api/cron/daily-plan] (+ verify-expiry)
                                 |
-                    [สำหรับแต่ละ user: คำนวณ TDEE, สร้างแผนวันนี้]
-                                |
-                    [Push message ผ่าน LINE Messaging API]
+                    [TDEE + daily_plans → Push 1:1]
 
-[Web App (LIFF)] --> [กรอกโปรไฟล์ / ดู dashboard / แก้ไข food log / ยืนยันเข้ากลุ่ม]
+[Web App (LIFF)] --> [verify / onboarding / dashboard / food edit]
 ```
 
 ---
@@ -205,15 +196,15 @@ CREATE TABLE habit_logs (
 ### 5.1 Webhook (`/api/line/webhook`)
 ต้องรองรับ event types:
 - `join` — บอทถูกเชิญเข้ากลุ่ม → สร้าง record `line_groups` สถานะ `pending_verification`, ตั้ง `verification_expires_at` = now + 15 นาที, ส่งข้อความในกลุ่มพร้อมลิงก์ LIFF ให้เจ้าของกลุ่มกดยืนยัน
-- `message` (type: image) — ดาวน์โหลดรูปจาก LINE Content API → upload R2 → สร้าง `food_logs` (draft) → เรียก vision analysis → reply สรุปกลับเข้ากลุ่ม
-- `message` (type: text) — รองรับคำสั่งพื้นฐาน เช่น `/สรุปวันนี้`, `/น้ำหนัก 65.5`
+- `message` (type: image) ใน **1:1** — ดาวน์โหลดรูปจาก LINE Content API → upload R2 → สร้าง `food_logs` (draft) → vision → push Flex สรุปในแชทส่วนตัว; ในกลุ่ม → ชี้ไป DM (ไม่วิเคราะห์)
+- `message` (type: text) ใน **1:1** — คำสั่ง เช่น `/สรุปวันนี้`, `/น้ำหนัก 65.5`, `/แผน`, `/เมนู`; ในกลุ่มถ้าพิมพ์ `/…` → ชี้ไป DM
 - `leave` — อัปเดตสถานะกลุ่มเป็น `left`
 
 **Verification flow:**
 1. บอทเข้ากลุ่ม → ส่งข้อความ + ปุ่ม LIFF link `https://.../verify?group_id=xxx`
 2. คนกดปุ่ม (ต้อง login LINE ผ่าน LIFF) → เว็บเช็คว่าเป็นสมาชิกกลุ่มจริงไหม (ใช้ LINE Group Member API ถ้าทำได้ หรืออย่างน้อย record ว่าใครเป็นคนกดยืนยัน)
-3. กดยืนยัน → อัปเดต `line_groups.status = 'active'`, `verified_at = now()`
-4. Cron job แยก (ทุก 5 นาที หรือใน webhook เอง) เช็คกลุ่มที่ `pending_verification` และเลย `verification_expires_at` → เรียก LINE API ให้บอทออกจากกลุ่ม (`leaveGroup`) อัตโนมัติ
+3. กดยืนยัน → อัปเดต `line_groups.status = 'active'`, `verified_at = now()` + ชี้ไปแอด OA / ตั้งโปรไฟล์ใน DM
+4. Cron (`/api/cron/daily-plan` รวม verify-expiry หรือ `/api/cron/verify-expiry`) เช็คกลุ่มที่ `pending_verification` และเลย `verification_expires_at` → `leaveGroup` แล้วค่อย mark rejected (ไม่เรียก expire ทุก webhook POST)
 
 ### 5.2 LIFF App
 - หน้า `/liff/verify` — ยืนยันกลุ่ม
@@ -223,7 +214,7 @@ CREATE TABLE habit_logs (
 
 ### 5.3 Daily push message (คำสั่ง cron ทุกเช้า เช่น 06:30)
 - Endpoint: `/api/cron/daily-plan` (ป้องกันด้วย secret header/token เทียบกับ env var)
-- Loop ทุก user ที่ `onboarding_completed = true` → คำนวณ TDEE (Mifflin-St Jeor) → หัก deficit ตาม target → generate ข้อความสรุป → บันทึก `daily_plans` → ส่ง push message เข้า 1:1 chat กับ user (ไม่ใช่เข้ากลุ่ม เพื่อไม่ให้กลุ่มรก) หรือให้เลือกได้ว่าจะรับในกลุ่มหรือแชทส่วนตัว
+- Loop ทุก user ที่ `onboarding_completed = true` → คำนวณ TDEE (Mifflin-St Jeor) → หัก deficit ตาม target → generate ข้อความสรุป → บันทึก `daily_plans` → ส่ง push message เข้า **1:1** เท่านั้น (กลุ่มเงียบ)
 
 ---
 
@@ -328,13 +319,13 @@ Repo, DB schema, LINE Developer Console setup (Messaging API + LIFF channel), R2
 
 ### V0.1.0 — MVP ใช้เองกับแฟน (เป้าหมาย: 4-6 สัปดาห์จาก Phase 0)
 ฟีเจอร์ขั้นต่ำที่ "ใช้งานจริงได้":
-- LINE webhook รับรูปอาหาร → วิเคราะห์ด้วย AI → reply สรุปในกลุ่ม
-- Group verification flow (กันคนแปลกหน้าเชิญบอท)
-- LIFF onboarding กรอกโปรไฟล์ + เป้าหมาย
+- LINE webhook รับรูปอาหารใน **1:1** → วิเคราะห์ด้วย AI → Flex สรุปในแชทส่วนตัว
+- Group verification flow (กันคนแปลกหน้าเชิญบอท); กลุ่มเงียบหลัง verify
+- LIFF onboarding กรอกโปรไฟล์ + เป้าหมาย (จาก DM)
 - คำนวณ TDEE + budget แคลอรี่รายวัน
-- Cron ส่งสรุปแผนทุกเช้า (ข้อความ text พื้นฐาน ยังไม่ต้องสวย)
-- บันทึกน้ำหนักผ่านคำสั่งข้อความในกลุ่ม (`/น้ำหนัก 65.5`)
-- Dashboard เว็บพื้นฐาน: ดูกราฟน้ำหนัก, ดู log อาหารย้อนหลัง, แก้ไขค่า AI ประเมินผิด
+- Cron ส่งสรุปแผนทุกเช้าเข้า **1:1**
+- บันทึกน้ำหนักผ่านคำสั่งในแชทส่วนตัว (`/น้ำหนัก 65.5`)
+- Dashboard LIFF พื้นฐาน: ดูกราฟน้ำหนัก, ดู log อาหารย้อนหลัง, แก้ไขค่า AI ประเมินผิด
 
 **เกณฑ์ว่า "เสร็จ V0.1.0":** ใช้กับแฟน 2 คนได้จริงต่อเนื่อง 2 สัปดาห์โดยไม่ต้อง manual fix อะไรจากฝั่ง dev
 

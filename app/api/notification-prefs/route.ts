@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
-import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
+import { z } from "zod";
+import { apiErrorResponse, zodErrorResponse } from "@/lib/api/http";
+import { requireLineUser } from "@/lib/line/auth";
 import {
   getNotificationPrefs,
   upsertNotificationPrefs,
 } from "@/lib/notifications/prefs";
-import { getDb } from "@/lib/db/client";
-import { userProfiles } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+
+const putSchema = z.object({
+  dailyPlanEnabled: z.boolean().optional(),
+  habitPingEnabled: z.boolean().optional(),
+  weeklySummaryEnabled: z.boolean().optional(),
+});
 
 export async function GET(req: Request) {
   try {
@@ -14,35 +19,18 @@ export async function GET(req: Request) {
     const prefs = await getNotificationPrefs(user.id);
     return NextResponse.json({ prefs });
   } catch (e) {
-    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
-    return lineAuthErrorResponse(e);
+    return apiErrorResponse(e, "notification-prefs.get");
   }
 }
 
 export async function PUT(req: Request) {
   try {
     const { user } = await requireLineUser(req);
-    const body = (await req.json()) as {
-      dailyPlanEnabled?: boolean;
-      habitPingEnabled?: boolean;
-      weeklySummaryEnabled?: boolean;
-    };
-    const prefs = await upsertNotificationPrefs(user.id, body);
-
-    if (body.habitPingEnabled != null) {
-      const db = getDb();
-      await db
-        .update(userProfiles)
-        .set({ habitPingEnabled: body.habitPingEnabled, updatedAt: new Date() })
-        .where(eq(userProfiles.userId, user.id));
-    }
-
+    const parsed = putSchema.safeParse(await req.json());
+    if (!parsed.success) return zodErrorResponse(parsed.error);
+    const prefs = await upsertNotificationPrefs(user.id, parsed.data);
     return NextResponse.json({ ok: true, prefs });
   } catch (e) {
-    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "failed" },
-      { status: 400 },
-    );
+    return apiErrorResponse(e, "notification-prefs.put");
   }
 }

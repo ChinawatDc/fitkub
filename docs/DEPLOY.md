@@ -7,7 +7,7 @@
 - [ ] Cloudflare R2 bucket **private** + API token → `R2_*`
 - [ ] Anthropic API key → `ANTHROPIC_API_KEY` (หรือ `OPENAI_API_KEY`)
 - [ ] สร้าง `CRON_SECRET` (สุ่มยาว ๆ)
-- [ ] ตั้ง `ADMIN_LINE_USER_IDS` (LINE user id ของแอดมิน เช่น `U8ff1c6f…`)
+- [ ] Promote admin คนแรก: `UPDATE users SET is_admin = true WHERE line_user_id = 'U…';` (หลัง migrate + user login อย่างน้อย 1 ครั้ง)
 
 ## 2) LINE Developers
 - [ ] สร้าง Messaging API channel → `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN`
@@ -19,14 +19,14 @@
 - [ ] ใส่ `LINE_LOGIN_CHANNEL_ID` = Channel ID ของ LINE Login
 - [ ] อนุญาต path: `/liff/verify`, `/liff/onboarding`, `/liff/dashboard`, `/liff/plans`, `/liff/plans/*`, `/liff/food`, `/liff/food/*/edit`, `/liff/exercise`, `/liff/exercise/*/edit`, `/liff/weight`, `/liff/profile`, **`/liff/admin`**, `/liff/report/monthly`, `/liff/billing`
 - [ ] ตั้ง `LINE_OA_ADD_FRIEND_URL` (เช่น `https://line.me/R/ti/p/@xxxx`) สำหรับปุ่มเพิ่มเพื่อนเมื่อมีสมาชิกใหม่ — ดู [group-vs-dm-privacy](./02-v0.1.x-stabilize/group-vs-dm-privacy.md)
-- [ ] อย่า login ที่ `/dashboard` (LINE 400 invalid url) — Admin ใช้ `/liff/admin`; `/dashboard` redirect ไปที่นั่นแล้ว
+- [ ] อย่า login ที่ `/dashboard` (LINE 400 invalid url) — LIFF ใช้ `/liff/dashboard`; Admin ใช้ `/liff/admin`; `/dashboard` redirect → `/liff/dashboard`
 - [ ] ก่อน UAT: ตาม [05-test-uat/wave0-ops.md](./05-test-uat/wave0-ops.md)
 
 ## 3) Vercel
 ```bash
 npm i -g vercel
 vercel link
-# ใส่ env ทุกตัวจาก .env.example (รวม ADMIN_LINE_USER_IDS)
+# ใส่ env ทุกตัวจาก .env.example (admin ใช้ users.is_admin ไม่ใช่ env)
 vercel --prod
 ```
 - [ ] ตั้ง `NEXT_PUBLIC_APP_URL=https://fitkub.vercel.app`
@@ -34,7 +34,11 @@ vercel --prod
 - [ ] ตั้ง `CRON_SECRET` (Vercel Cron ส่ง `Authorization: Bearer <CRON_SECRET>`)
 - [ ] หลังใส่ env แล้ว **Redeploy**
 - [ ] เปิด `https://fitkub.vercel.app/api/health` — `ok: true` และ checks เป็น true ก่อนเทสบอท
-- [ ] ตรวจ `vercel.json` crons: daily-plan `23:30 UTC` (= 06:30 Asia/Bangkok; รวม verify-expiry; **ส่ง Flex แผนวันนี้ 1:1** ต่อคนที่ onboard), habit-evening `13:00 UTC` (= 20:00 Bangkok; อาทิตย์รัน weekly ด้วย)
+- [ ] ตรวจ `vercel.json` crons (path หลัก — อย่าสับสน endpoint ย่อย):
+  - **`/api/cron/daily-plan`** — `23:30 UTC` (= 06:30 Asia/Bangkok): สร้าง/push แผนวันนี้ 1:1 **และรวม verify-expiry** (กลุ่ม pending ที่หมดเวลา → leave)
+  - **`/api/cron/habit-evening`** — `13:00 UTC` (= 20:00 Bangkok): **habit ping เท่านั้น** (ไม่รัน weekly)
+  - **`/api/cron/weekly-summary`** — `13:15 UTC` วันอาทิตย์ (= 20:15 Bangkok): สรุปสัปดาห์แยกจาก habit-evening
+  - Endpoint `/api/cron/verify-expiry` ยังเรียก manual ได้ แต่ production ใช้ผ่าน daily-plan
 
 ถ้าเชิญบอทแล้วเงียบ: ดู Vercel Logs หา `Invalid signature` / `LINE event error` / DB error แล้วเทียบ secret/token บน Vercel กับ LINE Console
 
@@ -61,7 +65,7 @@ npm run db:push
 - [ ] แท็บ「น้ำหนัก」: บันทึกได้ + เห็นลด/เพิ่ม + กราฟ
 - [ ] เปิด `/liff/dashboard` เห็นสรุป
 - [ ] เปิด `/liff/admin` ด้วย LINE admin → เห็นข้อมูล; LINE อื่นเข้าไม่ได้
-- [ ] `/dashboard` redirect ไป `/liff/admin` (ไม่ login ที่ path `/dashboard`)
+- [ ] `/dashboard` redirect ไป `/liff/dashboard` (ไม่ login ที่ path `/dashboard`; admin แยกที่ `/liff/admin`)
 - [ ] ยืนยันว่า R2 object ไม่เปิด public โดยตรง
 
 ## 6) Go-live กับคู่
@@ -72,6 +76,10 @@ npm run db:push
 
 ## Manual cron (ถ้าต้องการ)
 ```bash
-curl -X GET "https://<app>/api/cron/verify-expiry" -H "Authorization: Bearer $CRON_SECRET"
+# Primary paths (ตรง vercel.json)
 curl -X GET "https://<app>/api/cron/daily-plan" -H "Authorization: Bearer $CRON_SECRET"
+curl -X GET "https://<app>/api/cron/habit-evening" -H "Authorization: Bearer $CRON_SECRET"
+curl -X GET "https://<app>/api/cron/weekly-summary" -H "Authorization: Bearer $CRON_SECRET"
+# Optional: verify-expiry แยก (ปกติรวมใน daily-plan แล้ว)
+curl -X GET "https://<app>/api/cron/verify-expiry" -H "Authorization: Bearer $CRON_SECRET"
 ```

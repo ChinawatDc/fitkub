@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { env } from "@/lib/env";
 import { upsertUserByLineId } from "@/lib/users";
 
 function getLineLoginChannelId(): string {
-  if (process.env.LINE_LOGIN_CHANNEL_ID) return process.env.LINE_LOGIN_CHANNEL_ID;
-  const liff = process.env.LIFF_ID || process.env.NEXT_PUBLIC_LIFF_ID || "";
+  if (env.lineLoginChannelId) return env.lineLoginChannelId;
+  const liff = env.liffId || env.publicLiffId || "";
   const m = liff.match(/^(\d+)-/);
   if (m) return m[1];
   return liff;

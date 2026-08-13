@@ -5,12 +5,14 @@ import { getDb } from "@/lib/db/client";
 import { foodLogs, habitLogs, weightLogs } from "@/lib/db/schema";
 import { bangkokGeneratedLabel, renderMonthlyPdfBuffer } from "@/lib/export/render-monthly-pdf";
 import type { MonthlyReportLocale } from "@/lib/export/monthly-pdf";
-import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
+import { apiErrorResponse } from "@/lib/api/http";
+import { requireLineUser } from "@/lib/line/auth";
 import { getPresignedGetUrl, uploadPrivateObject } from "@/lib/r2/client";
 import { pdfBlockReason, primaryActiveGroupForUser } from "@/lib/tenant";
 import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   try {
@@ -162,10 +164,6 @@ export async function POST(req: Request) {
       format: "pdf",
     });
   } catch (e) {
-    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "export failed" },
-      { status: 400 },
-    );
+    return apiErrorResponse(e, "export.monthly");
   }
 }

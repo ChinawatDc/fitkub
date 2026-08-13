@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
+import { apiErrorResponse } from "@/lib/api/http";
+import { requireLineUser } from "@/lib/line/auth";
 import {
   PLAN_FEATURES,
   canExportPdf,
@@ -45,6 +46,6 @@ export async function GET(req: Request) {
       },
     });
   } catch (e) {
-    return lineAuthErrorResponse(e);
+    return apiErrorResponse(e, "billing.plan");
   }
 }

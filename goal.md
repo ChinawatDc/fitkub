@@ -8,7 +8,7 @@
 ### Done when
 - [x] Phase 0: repo + env + DB schema (Drizzle) + LINE/R2/Anthropic skeleton (deploy ตาม `docs/DEPLOY.md`)
 - [x] LINE webhook: `join` → pending verify + ลิงก์ LIFF; หมดเวลา → leave อัตโนมัติ
-- [x] กลุ่ม `active` รับรูปอาหาร → R2 → Claude vision → reply สรุปแคล (+ ลิงก์แก้ไข)
+- [x] กลุ่ม `active` เป็นสมาชิกภาพ; รูปอาหาร/แผน/คำสั่งหลักอยู่ที่ **1:1** (กลุ่มเงียบหลัง verify)
 - [x] คำสั่งข้อความ: `/น้ำหนัก <kg>`, `/สรุปวันนี้`
 - [x] LIFF onboarding: โปรไฟล์ + เป้าแคลพรีเซ็ต + แบบกิน/IF + ออกกำลัง → `onboarding_completed`
 - [x] TDEE (Mifflin-St Jeor) + calorie budget (preset %) + plan engine (มื้อ/ออกกำลังจาก prefs)
@@ -26,6 +26,7 @@
 | UAT polish: landing/today/PDF/soft-delete/LLM/dark/Stripe | docs/05-test-uat | 2026-08-13 |
 | Plans tab + group/DM privacy ship | docs/02-v0.1.x-stabilize/group-vs-dm-privacy.md | 2026-08-13 |
 | DM food + exercise vision + `/เมนู` Quick Reply | migration `0005_exercise_logs` | 2026-08-13 |
+| REMEDIATION P1 (docs privacy, Zod APIs, DM fail honesty, expire/cron, slim payloads) | REMEDIATION.md P1 | 2026-08-14 |
 | Deploy production URL | _(ใส่หลัง vercel --prod)_ | |
 | E2E กลุ่มทดสอบ | _(ติ๊กใน docs/DEPLOY.md + docs/05-test-uat)_ | |
 | Go-live กลุ่มคู่ | | |

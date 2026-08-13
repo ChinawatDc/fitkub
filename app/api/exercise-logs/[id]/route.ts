@@ -1,12 +1,22 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { apiErrorResponse, zodErrorResponse } from "@/lib/api/http";
 import { getDb } from "@/lib/db/client";
 import { exerciseLogs } from "@/lib/db/schema";
 import { deleteExerciseLog } from "@/lib/exercise/delete-log";
-import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
+import { requireLineUser } from "@/lib/line/auth";
 import { getPresignedGetUrl } from "@/lib/r2/client";
 
 type Params = { params: Promise<{ id: string }> };
+
+const patchSchema = z.object({
+  activityName: z.string().trim().min(1).max(200).optional(),
+  activityType: z.string().trim().min(1).max(100).optional(),
+  durationMin: z.number().min(0).max(1440).nullable().optional(),
+  distanceKm: z.number().min(0).max(500).nullable().optional(),
+  caloriesBurned: z.number().min(0).max(10000).optional(),
+});
 
 export async function GET(req: Request, { params }: Params) {
   try {
@@ -28,7 +38,7 @@ export async function GET(req: Request, { params }: Params) {
       },
     });
   } catch (e) {
-    return lineAuthErrorResponse(e);
+    return apiErrorResponse(e, "exercise-logs.get");
   }
 }
 
@@ -36,13 +46,9 @@ export async function PATCH(req: Request, { params }: Params) {
   try {
     const { user } = await requireLineUser(req);
     const { id } = await params;
-    const body = (await req.json()) as {
-      activityName?: string;
-      activityType?: string;
-      durationMin?: number | null;
-      distanceKm?: number | null;
-      caloriesBurned?: number;
-    };
+    const parsed = patchSchema.safeParse(await req.json());
+    if (!parsed.success) return zodErrorResponse(parsed.error);
+    const body = parsed.data;
 
     const db = getDb();
     const existing = await db.query.exerciseLogs.findFirst({
@@ -82,11 +88,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
     return NextResponse.json({ ok: true, item: updated });
   } catch (e) {
-    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "failed" },
-      { status: 400 },
-    );
+    return apiErrorResponse(e, "exercise-logs.patch");
   }
 }
 
@@ -102,10 +104,6 @@ export async function DELETE(req: Request, { params }: Params) {
     if (!ok) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json({ ok: true });
   } catch (e) {
-    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "failed" },
-      { status: 400 },
-    );
+    return apiErrorResponse(e, "exercise-logs.delete");
   }
 }

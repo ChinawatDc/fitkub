@@ -2,7 +2,9 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { groupMembers, lineGroups } from "@/lib/db/schema";
-import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
+import { apiErrorResponse } from "@/lib/api/http";
+import { env } from "@/lib/env";
+import { requireLineUser } from "@/lib/line/auth";
 import { requireStripe } from "@/lib/stripe";
 import { getAppBaseUrl } from "@/lib/utils";
 
@@ -11,7 +13,7 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   try {
     const { user } = await requireLineUser(req);
-    if (!process.env.STRIPE_SECRET_KEY) {
+    if (!env.stripeSecretKey) {
       return NextResponse.json({ error: "Stripe ยังไม่ได้ตั้งค่า" }, { status: 503 });
     }
 
@@ -49,10 +51,6 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ ok: true, url: session.url });
   } catch (e) {
-    if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "portal failed" },
-      { status: 400 },
-    );
+    return apiErrorResponse(e, "billing.portal");
   }
 }
