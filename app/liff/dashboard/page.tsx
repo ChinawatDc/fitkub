@@ -6,14 +6,20 @@ import { PageHeader } from "@/components/liff/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { useDashboardSummary } from "@/lib/liff/use-dashboard-data";
+import { useDashboardSummary, useProfile } from "@/lib/liff/use-dashboard-data";
 import { useLiff } from "@/lib/line/liff";
-import { mealTypeLabel, parseSuggestedPlan } from "@/lib/nutrition/tdee";
+import {
+  caloriePresetLabel,
+  eatingStyleLabel,
+  mealTypeLabel,
+  parseSuggestedPlan,
+} from "@/lib/nutrition/tdee";
 import { isoToThaiDisplay } from "@/lib/thai-date";
 
 export default function LiffDashboardPage() {
   const { ready, error, profile } = useLiff();
   const { summary, error: loadError, loading } = useDashboardSummary();
+  const { profile: userProfile } = useProfile();
 
   if (error) {
     return (
@@ -56,7 +62,24 @@ export default function LiffDashboardPage() {
             </span>
           </p>
           {summary?.plan?.tdee ? (
-            <CardDescription>TDEE ≈ {summary.plan.tdee} kcal</CardDescription>
+            <CardDescription>
+              TDEE ≈ {summary.plan.tdee} kcal
+              {userProfile?.calorieGoalPreset
+                ? ` · ${caloriePresetLabel(userProfile.calorieGoalPreset)}`
+                : ""}
+            </CardDescription>
+          ) : null}
+          {userProfile?.eatingStyle || suggested.ifWindow ? (
+            <CardDescription>
+              {userProfile?.eatingStyle
+                ? eatingStyleLabel(userProfile.eatingStyle)
+                : suggested.eatingStyle
+                  ? eatingStyleLabel(suggested.eatingStyle)
+                  : ""}
+              {suggested.ifWindow
+                ? ` · IF ${suggested.ifWindow.protocol} ${suggested.ifWindow.start}–${suggested.ifWindow.end}`
+                : ""}
+            </CardDescription>
           ) : null}
           {budget != null && budget > 0 ? <Progress value={pct} /> : null}
 
@@ -65,8 +88,10 @@ export default function LiffDashboardPage() {
               <p className="text-sm font-medium text-emerald-900">แนะนำมื้อ (ประมาณการ)</p>
               <ul className="flex flex-col gap-1.5 text-sm text-stone-700">
                 {suggested.meals.map((m) => (
-                  <li key={`${m.meal_type}-${m.calories}`}>
-                    {mealTypeLabel(m.meal_type)}: {m.suggestion} (~{m.calories} kcal)
+                  <li key={`${m.meal_type}-${m.calories}-${m.suggested_time || ""}`}>
+                    {mealTypeLabel(m.meal_type)}
+                    {m.suggested_time ? ` ${m.suggested_time}` : ""}: {m.suggestion} (~
+                    {m.calories} kcal)
                   </li>
                 ))}
               </ul>

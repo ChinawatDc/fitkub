@@ -35,6 +35,12 @@ export type ProfileData = {
   targetWeightKg?: string | null;
   targetDate?: string | null;
   activityLevel?: string | null;
+  calorieGoalPreset?: string | null;
+  eatingStyle?: string | null;
+  ifProtocol?: string | null;
+  ifWindowStart?: string | null;
+  exerciseFrequency?: string | null;
+  exerciseTypes?: string[] | null;
   onboardingCompleted?: boolean | null;
   habitPingEnabled?: boolean | null;
 };

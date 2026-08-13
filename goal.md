@@ -10,8 +10,8 @@
 - [x] LINE webhook: `join` → pending verify + ลิงก์ LIFF; หมดเวลา → leave อัตโนมัติ
 - [x] กลุ่ม `active` รับรูปอาหาร → R2 → Claude vision → reply สรุปแคล (+ ลิงก์แก้ไข)
 - [x] คำสั่งข้อความ: `/น้ำหนัก <kg>`, `/สรุปวันนี้`
-- [x] LIFF onboarding: โปรไฟล์ + เป้าหมาย → `onboarding_completed`
-- [x] TDEE (Mifflin-St Jeor) + calorie budget + daily plan generator
+- [x] LIFF onboarding: โปรไฟล์ + เป้าแคลพรีเซ็ต + แบบกิน/IF + ออกกำลัง → `onboarding_completed`
+- [x] TDEE (Mifflin-St Jeor) + calorie budget (preset %) + plan engine (มื้อ/ออกกำลังจาก prefs)
 - [x] Cron เช้า: push แผนเข้ากลุ่มเป็น Flex (มี `CRON_SECRET`) — หลัง onboard สร้างแผนวันนี้ทันที
 - [x] Dashboard พื้นฐาน: กราฟน้ำหนัก, food log ย้อนหลัง, แก้ไขค่า AI
 - [x] Security checklist จาก spec §9 ผ่านขั้นต่ำในโค้ด (signature, cron secret, R2 private, verify expiry)
@@ -22,6 +22,7 @@
 |---|---|---|
 | `npm run build` ผ่าน | local | 2026-08-13 |
 | Cute UI + พ.ศ. + Flex chat | V0.1.x polish (docs/02) | 2026-08-13 |
+| TDEE presets + IF/lifestyle + Mali | docs/02-v0.1.x-stabilize/tdee-presets-lifestyle.md | 2026-08-13 |
 | Deploy production URL | _(ใส่หลัง vercel --prod)_ | |
 | E2E กลุ่มทดสอบ | _(ติ๊กใน docs/DEPLOY.md)_ | |
 | Go-live กลุ่มคู่ | | |

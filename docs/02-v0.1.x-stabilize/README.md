@@ -23,6 +23,7 @@
 | [liff-ux-backlog.md](./liff-ux-backlog.md) | รายการ UX ที่ยังไม่บล็อก G1 |
 | [webhook-timeout-notes.md](./webhook-timeout-notes.md) | เกณฑ์ขึ้น queue ใน V0.2 |
 | [cute-ui-thai-date-flex.md](./cute-ui-thai-date-flex.md) | UI น่ารัก, วันที่ พ.ศ., Flex แชท |
+| [tdee-presets-lifestyle.md](./tdee-presets-lifestyle.md) | พรีเซ็ตแคล, IF/แบบกิน, ออกกำลัง, Mali |
 | [adr-001-thai-date-iso.md](./adr-001-thai-date-iso.md) | ISO ใน DB / พ.ศ. เฉพาะ UI |
 
 ## Acceptance

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useEffect, useState } from "react";
 import { PageHeader } from "@/components/liff/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,31 @@ import { Progress } from "@/components/ui/progress";
 import { ThaiDatePicker } from "@/components/ui/thai-date-picker";
 import { fetchAuthed } from "@/lib/liff/fetch-authed";
 import { useLiff } from "@/lib/line/liff";
+import {
+  CALORIE_GOAL_PRESETS,
+  EATING_STYLE_OPTIONS,
+  EXERCISE_FREQUENCY_OPTIONS,
+  EXERCISE_TYPE_OPTIONS,
+  ActivityLevel,
+  Gender,
+  ageFromBirthDate,
+  budgetFromPreset,
+  calcBmr,
+  calcTdee,
+  caloriePresetLabel,
+  defaultCalorieGoalPreset,
+  eatingStyleLabel,
+  exerciseFrequencyLabel,
+  exerciseTypesLabel,
+  ifEatingHours,
+  addHoursToTime,
+  mapActivityToExerciseFrequency,
+  type CalorieGoalPresetId,
+  type EatingStyle,
+  type ExerciseFrequency,
+  type ExerciseType,
+  type IfProtocol,
+} from "@/lib/nutrition/tdee";
 import { isoToThaiDisplay } from "@/lib/thai-date";
 
 const activityLabel: Record<string, string> = {
@@ -28,14 +53,27 @@ const genderLabel: Record<string, string> = {
 
 const emptyForm = {
   birthDate: "1995-01-01",
-  gender: "female",
+  gender: "female" as Gender,
   heightCm: "160",
   currentWeightKg: "60",
   startingWeightKg: "60",
   targetWeightKg: "55",
   targetDate: "",
-  activityLevel: "light",
+  activityLevel: "light" as ActivityLevel,
+  calorieGoalPreset: "mild_loss" as CalorieGoalPresetId,
+  eatingStyle: "normal_controlled" as EatingStyle,
+  ifProtocol: "16:8" as IfProtocol,
+  ifWindowStart: "12:00",
+  exerciseFrequency: "1_3_per_week" as ExerciseFrequency,
+  exerciseTypes: ["cardio"] as ExerciseType[],
 };
+
+function hhmmFromDb(value: string | null | undefined): string {
+  if (!value) return "12:00";
+  const m = /^(\d{1,2}):(\d{2})/.exec(value);
+  if (!m) return "12:00";
+  return `${String(Number(m[1])).padStart(2, "0")}:${m[2]}`;
+}
 
 export default function OnboardingPage() {
   const { ready, error, authHeaders, profile, reLogin } = useLiff();
@@ -64,9 +102,12 @@ export default function OnboardingPage() {
         const p = data.profile;
         if (!cancelled && p) {
           setEditing(true);
+          const current = Number(p.currentWeightKg ?? emptyForm.currentWeightKg);
+          const target = Number(p.targetWeightKg ?? emptyForm.targetWeightKg);
+          const activity = (p.activityLevel || emptyForm.activityLevel) as ActivityLevel;
           setForm({
             birthDate: p.birthDate || emptyForm.birthDate,
-            gender: p.gender || emptyForm.gender,
+            gender: (p.gender || emptyForm.gender) as Gender,
             heightCm: p.heightCm != null ? String(p.heightCm) : emptyForm.heightCm,
             currentWeightKg:
               p.currentWeightKg != null ? String(p.currentWeightKg) : emptyForm.currentWeightKg,
@@ -75,7 +116,20 @@ export default function OnboardingPage() {
             targetWeightKg:
               p.targetWeightKg != null ? String(p.targetWeightKg) : emptyForm.targetWeightKg,
             targetDate: p.targetDate || "",
-            activityLevel: p.activityLevel || emptyForm.activityLevel,
+            activityLevel: activity,
+            calorieGoalPreset:
+              (p.calorieGoalPreset as CalorieGoalPresetId) ||
+              defaultCalorieGoalPreset(current, target),
+            eatingStyle: (p.eatingStyle as EatingStyle) || emptyForm.eatingStyle,
+            ifProtocol: (p.ifProtocol as IfProtocol) || emptyForm.ifProtocol,
+            ifWindowStart: hhmmFromDb(p.ifWindowStart),
+            exerciseFrequency:
+              (p.exerciseFrequency as ExerciseFrequency) ||
+              mapActivityToExerciseFrequency(activity),
+            exerciseTypes:
+              Array.isArray(p.exerciseTypes) && p.exerciseTypes.length
+                ? (p.exerciseTypes as ExerciseType[])
+                : emptyForm.exerciseTypes,
           });
         }
       } catch (e) {
@@ -89,6 +143,65 @@ export default function OnboardingPage() {
       cancelled = true;
     };
   }, [ready, authHeaders, reLogin]);
+
+  const preview = useMemo(() => {
+    const weight = Number(form.currentWeightKg);
+    const height = Number(form.heightCm);
+    const target = Number(form.targetWeightKg);
+    if (!weight || !height || !form.birthDate) return null;
+    const age = ageFromBirthDate(form.birthDate);
+    const bmr = calcBmr({
+      weightKg: weight,
+      heightCm: height,
+      ageYears: age,
+      gender: form.gender,
+    });
+    const tdee = calcTdee(bmr, form.activityLevel);
+    const { budget } = budgetFromPreset(tdee, form.calorieGoalPreset, form.gender);
+    const ifEnd =
+      form.eatingStyle === "if"
+        ? addHoursToTime(form.ifWindowStart, ifEatingHours(form.ifProtocol))
+        : null;
+    return { tdee, budget, ifEnd, target };
+  }, [form]);
+
+  function syncPresetFromTargets(nextCurrent: string, nextTarget: string) {
+    const c = Number(nextCurrent);
+    const t = Number(nextTarget);
+    if (!c || !t) return;
+    setForm((f) => ({
+      ...f,
+      currentWeightKg: nextCurrent,
+      targetWeightKg: nextTarget,
+      calorieGoalPreset: defaultCalorieGoalPreset(c, t),
+    }));
+  }
+
+  function toggleExerciseType(id: ExerciseType) {
+    setForm((f) => {
+      const has = f.exerciseTypes.includes(id);
+      if (has && f.exerciseTypes.length === 1) return f;
+      return {
+        ...f,
+        exerciseTypes: has ? f.exerciseTypes.filter((t) => t !== id) : [...f.exerciseTypes, id],
+      };
+    });
+  }
+
+  function canNextFromStep(s: number): string | null {
+    if (s === 0) {
+      if (!form.birthDate || !form.heightCm || !form.currentWeightKg) return "กรอกข้อมูลร่างกายให้ครบ";
+    }
+    if (s === 1) {
+      if (!form.targetWeightKg || !form.calorieGoalPreset) return "เลือกเป้าน้ำหนักและพรีเซ็ตแคล";
+    }
+    if (s === 2) {
+      if (!form.eatingStyle) return "เลือกแบบการกิน";
+      if (!form.exerciseFrequency) return "เลือกความถี่ออกกำลัง";
+      if (!form.exerciseTypes.length) return "เลือกอย่างน้อย 1 ประเภทออกกำลัง";
+    }
+    return null;
+  }
 
   async function submit() {
     setBusy(true);
@@ -108,6 +221,12 @@ export default function OnboardingPage() {
             targetWeightKg: Number(form.targetWeightKg),
             targetDate: form.targetDate || null,
             activityLevel: form.activityLevel,
+            calorieGoalPreset: form.calorieGoalPreset,
+            eatingStyle: form.eatingStyle,
+            ifProtocol: form.eatingStyle === "if" ? form.ifProtocol : null,
+            ifWindowStart: form.eatingStyle === "if" ? form.ifWindowStart : null,
+            exerciseFrequency: form.exerciseFrequency,
+            exerciseTypes: form.exerciseTypes,
             complete: true,
           }),
         },
@@ -143,14 +262,15 @@ export default function OnboardingPage() {
     );
   }
 
-  const stepPct = ((step + 1) / 3) * 100;
-  const stepTitles = ["ร่างกาย", "เป้าหมาย", "ยืนยัน"];
+  const totalSteps = 4;
+  const stepPct = ((step + 1) / totalSteps) * 100;
+  const stepTitles = ["ร่างกาย", "เป้าแคล", "กิน/ออกกำลัง", "ยืนยัน"];
 
   return (
     <main className="flex flex-col gap-6 py-6">
       <PageHeader
         title={editing ? "แก้ไขโปรไฟล์" : "ตั้งค่าโปรไฟล์"}
-        subtitle={`สวัสดี ${profile?.displayName ?? ""} · ขั้นตอน ${step + 1}/3 ${stepTitles[step]}`}
+        subtitle={`สวัสดี ${profile?.displayName ?? ""} · ขั้นตอน ${step + 1}/${totalSteps} ${stepTitles[step]}`}
       />
       <Progress value={stepPct} />
 
@@ -168,7 +288,7 @@ export default function OnboardingPage() {
             <Label>เพศ</Label>
             <Select
               value={form.gender}
-              onChange={(e) => setForm({ ...form, gender: e.target.value })}
+              onChange={(e) => setForm({ ...form, gender: e.target.value as Gender })}
             >
               <option value="female">หญิง</option>
               <option value="male">ชาย</option>
@@ -188,7 +308,10 @@ export default function OnboardingPage() {
             <Input
               inputMode="decimal"
               value={form.currentWeightKg}
-              onChange={(e) => setForm({ ...form, currentWeightKg: e.target.value })}
+              onChange={(e) => {
+                const v = e.target.value;
+                syncPresetFromTargets(v, form.targetWeightKg);
+              }}
             />
           </div>
           <div>
@@ -209,7 +332,10 @@ export default function OnboardingPage() {
             <Input
               inputMode="decimal"
               value={form.targetWeightKg}
-              onChange={(e) => setForm({ ...form, targetWeightKg: e.target.value })}
+              onChange={(e) => {
+                const v = e.target.value;
+                syncPresetFromTargets(form.currentWeightKg, v);
+              }}
             />
           </div>
           <div>
@@ -221,10 +347,17 @@ export default function OnboardingPage() {
             />
           </div>
           <div>
-            <Label>ระดับกิจกรรม</Label>
+            <Label>ระดับกิจกรรม (คำนวณ TDEE)</Label>
             <Select
               value={form.activityLevel}
-              onChange={(e) => setForm({ ...form, activityLevel: e.target.value })}
+              onChange={(e) => {
+                const activityLevel = e.target.value as ActivityLevel;
+                setForm({
+                  ...form,
+                  activityLevel,
+                  exerciseFrequency: mapActivityToExerciseFrequency(activityLevel),
+                });
+              }}
             >
               <option value="sedentary">นั่งทำงานเป็นหลัก</option>
               <option value="light">ออกกำลังเบา ๆ</option>
@@ -233,13 +366,149 @@ export default function OnboardingPage() {
               <option value="very_active">หนักมาก</option>
             </Select>
           </div>
+
+          {preview ? (
+            <Card className="border-0 bg-[var(--foam)]">
+              <CardTitle>TDEE ≈ {preview.tdee} kcal</CardTitle>
+              <CardDescription>
+                งบจากพรีเซ็ต ≈ {preview.budget} kcal / วัน
+              </CardDescription>
+            </Card>
+          ) : null}
+
+          <div className="flex flex-col gap-2">
+            <Label>เป้าแคลอรี่</Label>
+            <div className="grid grid-cols-1 gap-2">
+              {CALORIE_GOAL_PRESETS.map((p) => {
+                const selected = form.calorieGoalPreset === p.id;
+                const sample =
+                  preview != null
+                    ? budgetFromPreset(preview.tdee, p.id, form.gender).budget
+                    : null;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setForm({ ...form, calorieGoalPreset: p.id })}
+                    className={`rounded-2xl border px-4 py-3 text-left text-sm transition ${
+                      selected
+                        ? "border-emerald-500 bg-emerald-50 text-emerald-950"
+                        : "border-emerald-100/80 bg-white/80 text-stone-800"
+                    }`}
+                  >
+                    <span className="font-medium">{p.labelTh}</span>
+                    <span className="mt-0.5 block text-xs text-stone-500">
+                      {p.kgPerWeek === 0
+                        ? "รักษาน้ำหนัก"
+                        : `${p.kgPerWeek > 0 ? "+" : ""}${p.kgPerWeek} กก./สัปดาห์`}
+                      {" · "}
+                      {Math.round(p.pctOfTdee * 100)}% TDEE
+                      {sample != null ? ` · ~${sample} kcal` : ""}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 
       {step === 2 && (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Label>แบบการกิน</Label>
+            {EATING_STYLE_OPTIONS.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => setForm({ ...form, eatingStyle: o.id })}
+                className={`rounded-2xl border px-4 py-3 text-left text-sm ${
+                  form.eatingStyle === o.id
+                    ? "border-emerald-500 bg-emerald-50"
+                    : "border-emerald-100/80 bg-white/80"
+                }`}
+              >
+                {o.labelTh}
+              </button>
+            ))}
+          </div>
+
+          {form.eatingStyle === "if" ? (
+            <div className="flex flex-col gap-3 rounded-2xl border border-emerald-100/80 bg-white/80 p-4">
+              <div>
+                <Label>รูปแบบ IF</Label>
+                <Select
+                  value={form.ifProtocol}
+                  onChange={(e) =>
+                    setForm({ ...form, ifProtocol: e.target.value as IfProtocol })
+                  }
+                >
+                  <option value="16:8">16:8 (กิน 8 ชม.)</option>
+                  <option value="18:6">18:6 (กิน 6 ชม.)</option>
+                </Select>
+              </div>
+              <div>
+                <Label>เริ่มหน้าต่างกิน (Asia/Bangkok)</Label>
+                <Input
+                  type="time"
+                  value={form.ifWindowStart}
+                  onChange={(e) => setForm({ ...form, ifWindowStart: e.target.value })}
+                />
+              </div>
+              {preview?.ifEnd ? (
+                <p className="text-sm text-stone-600">
+                  กินประมาณ {form.ifWindowStart}–{preview.ifEnd}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-2">
+            <Label>ความถี่ออกกำลัง</Label>
+            {EXERCISE_FREQUENCY_OPTIONS.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => setForm({ ...form, exerciseFrequency: o.id })}
+                className={`rounded-2xl border px-4 py-3 text-left text-sm ${
+                  form.exerciseFrequency === o.id
+                    ? "border-emerald-500 bg-emerald-50"
+                    : "border-emerald-100/80 bg-white/80"
+                }`}
+              >
+                {o.labelTh}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label>ประเภทออกกำลัง (เลือกได้หลายอัน)</Label>
+            {EXERCISE_TYPE_OPTIONS.map((o) => {
+              const on = form.exerciseTypes.includes(o.id);
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => toggleExerciseType(o.id)}
+                  className={`rounded-2xl border px-4 py-3 text-left text-sm ${
+                    on
+                      ? "border-emerald-500 bg-emerald-50"
+                      : "border-emerald-100/80 bg-white/80"
+                  }`}
+                >
+                  {on ? "✓ " : ""}
+                  {o.labelTh}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {step === 3 && (
         <Card className="flex flex-col gap-3">
           <CardTitle>สรุปก่อนบันทึก</CardTitle>
-          <CardDescription>ตรวจดูแล้วกดบันทึกเพื่อคำนวณงบแคลประจำวัน</CardDescription>
+          <CardDescription>ตรวจดูแล้วกดบันทึกเพื่อสร้างแผนมื้อและออกกำลัง</CardDescription>
           <ul className="flex flex-col gap-2 text-sm text-stone-800">
             <li>
               {genderLabel[form.gender] || form.gender} · สูง {form.heightCm} cm
@@ -249,14 +518,39 @@ export default function OnboardingPage() {
             </li>
             <li>วันเกิด: {isoToThaiDisplay(form.birthDate)}</li>
             <li>กิจกรรม: {activityLabel[form.activityLevel] || form.activityLevel}</li>
+            {preview ? (
+              <li>
+                TDEE ≈ {preview.tdee} · งบ ≈ {preview.budget} kcal (
+                {caloriePresetLabel(form.calorieGoalPreset)})
+              </li>
+            ) : null}
+            <li>แบบกิน: {eatingStyleLabel(form.eatingStyle)}</li>
+            {form.eatingStyle === "if" && preview?.ifEnd ? (
+              <li>
+                IF {form.ifProtocol}: {form.ifWindowStart}–{preview.ifEnd}
+              </li>
+            ) : null}
+            <li>ออกกำลัง: {exerciseFrequencyLabel(form.exerciseFrequency)}</li>
+            <li>ประเภท: {exerciseTypesLabel(form.exerciseTypes)}</li>
             {form.targetDate ? <li>วันเป้าหมาย: {isoToThaiDisplay(form.targetDate)}</li> : null}
           </ul>
         </Card>
       )}
 
       <div className="flex flex-col gap-3">
-        {step < 2 ? (
-          <Button type="button" onClick={() => setStep((s) => s + 1)}>
+        {step < 3 ? (
+          <Button
+            type="button"
+            onClick={() => {
+              const err = canNextFromStep(step);
+              if (err) {
+                setMsg(err);
+                return;
+              }
+              setMsg(null);
+              setStep((s) => s + 1);
+            }}
+          >
             ถัดไป
           </Button>
         ) : (

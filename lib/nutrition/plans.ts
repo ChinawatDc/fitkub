@@ -12,16 +12,21 @@ import {
 import { dailyPlanFlexMessage } from "@/lib/line/flex-messages";
 import { pushMessage } from "@/lib/line/client";
 import { getNotificationPrefs } from "@/lib/notifications/prefs";
+import { buildSuggestedPlan } from "@/lib/nutrition/plan-engine";
 import {
   ActivityLevel,
+  CalorieGoalPresetId,
+  EatingStyle,
+  ExerciseFrequency,
+  ExerciseType,
   Gender,
+  IfProtocol,
   ageFromBirthDate,
   buildDailyPlanSummary,
   calcBmr,
   calcCalorieBudget,
   calcTdee,
-  defaultSuggestedMeals,
-  defaultSuggestedWorkouts,
+  eatingStyleLabel,
   parseSuggestedPlan,
   type SuggestedPlanPayload,
 } from "@/lib/nutrition/tdee";
@@ -36,6 +41,13 @@ export type GeneratedDailyPlan = {
   payload: SuggestedPlanPayload;
   summaryText: string;
 };
+
+function hhmmFromTime(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const m = /^(\d{1,2}):(\d{2})/.exec(value);
+  if (!m) return null;
+  return `${String(Number(m[1])).padStart(2, "0")}:${m[2]}`;
+}
 
 export async function generateDailyPlanForUser(
   userId: string,
@@ -58,24 +70,35 @@ export async function generateDailyPlanForUser(
   const age = ageFromBirthDate(profile.birthDate);
   const bmr = calcBmr({ weightKg: weight, heightCm: height, ageYears: age, gender });
   const tdee = calcTdee(bmr, activity);
+  const presetId = (profile.calorieGoalPreset as CalorieGoalPresetId | null) || null;
   const { budget } = calcCalorieBudget({
     tdee,
     currentWeightKg: weight,
     targetWeightKg: Number(profile.targetWeightKg || weight),
     targetDate: profile.targetDate,
     gender,
+    presetId,
   });
 
-  const meals = defaultSuggestedMeals(budget);
-  const workouts = defaultSuggestedWorkouts(activity);
-  const payload: SuggestedPlanPayload = { meals, workouts };
+  const payload = buildSuggestedPlan({
+    calorieBudget: budget,
+    activityLevel: activity,
+    eatingStyle: (profile.eatingStyle as EatingStyle | null) || null,
+    ifProtocol: (profile.ifProtocol as IfProtocol | null) || null,
+    ifWindowStart: hhmmFromTime(profile.ifWindowStart),
+    exerciseFrequency: (profile.exerciseFrequency as ExerciseFrequency | null) || null,
+    exerciseTypes: (profile.exerciseTypes as ExerciseType[] | null) || null,
+  });
+
   const displayName = user.displayName || "คุณ";
   const summaryText = buildDailyPlanSummary({
     displayName,
     tdee,
     calorieBudget: budget,
-    meals,
-    workouts,
+    meals: payload.meals,
+    workouts: payload.workouts,
+    eatingStyle: payload.eatingStyle,
+    ifWindow: payload.ifWindow,
   });
 
   const planDate = bangkokDateString();
@@ -120,6 +143,10 @@ export async function pushDailyPlanToGroups(
     tdee: plan.tdee,
     meals: plan.payload.meals,
     workouts: plan.payload.workouts,
+    eatingStyleLabel: plan.payload.eatingStyle
+      ? eatingStyleLabel(plan.payload.eatingStyle)
+      : null,
+    ifWindow: plan.payload.ifWindow || null,
     dashboardUrl: `${getAppBaseUrl()}/liff/dashboard`,
   });
 

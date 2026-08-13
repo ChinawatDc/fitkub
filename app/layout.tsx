@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, Sarabun } from "next/font/google";
+import { Mali, Sarabun } from "next/font/google";
 import "./globals.css";
 
 const sans = Sarabun({
@@ -8,9 +8,10 @@ const sans = Sarabun({
   weight: ["400", "500", "600", "700"],
 });
 
-const display = Fraunces({
+const display = Mali({
   variable: "--font-fitkub-display",
-  subsets: ["latin"],
+  subsets: ["latin", "thai"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {

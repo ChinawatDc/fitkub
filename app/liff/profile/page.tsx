@@ -11,6 +11,15 @@ import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { fetchAuthed } from "@/lib/liff/fetch-authed";
 import { useDashboardSummary, useProfile } from "@/lib/liff/use-dashboard-data";
 import { useLiff } from "@/lib/line/liff";
+import {
+  addHoursToTime,
+  caloriePresetLabel,
+  eatingStyleLabel,
+  exerciseFrequencyLabel,
+  exerciseTypesLabel,
+  ifEatingHours,
+  type IfProtocol,
+} from "@/lib/nutrition/tdee";
 import { toThaiDisplay } from "@/lib/thai-date";
 
 const activityLabel: Record<string, string> = {
@@ -225,6 +234,25 @@ export default function LiffProfilePage() {
                 TDEE ≈ {summary.plan?.tdee ?? "—"} · งบวันนี้{" "}
                 {summary.plan?.calorieBudget ?? "—"} kcal
               </CardDescription>
+              {profile.calorieGoalPreset ? (
+                <CardDescription>
+                  พรีเซ็ต: {caloriePresetLabel(profile.calorieGoalPreset)}
+                </CardDescription>
+              ) : null}
+              {profile.eatingStyle ? (
+                <CardDescription>
+                  แบบกิน: {eatingStyleLabel(profile.eatingStyle)}
+                  {profile.eatingStyle === "if" && profile.ifWindowStart
+                    ? ` · IF ${profile.ifProtocol || "16:8"} ${String(profile.ifWindowStart).slice(0, 5)}–${addHoursToTime(String(profile.ifWindowStart).slice(0, 5), ifEatingHours((profile.ifProtocol as IfProtocol) || "16:8"))}`
+                    : ""}
+                </CardDescription>
+              ) : null}
+              {profile.exerciseFrequency || profile.exerciseTypes?.length ? (
+                <CardDescription>
+                  ออกกำลัง: {exerciseFrequencyLabel(profile.exerciseFrequency)} ·{" "}
+                  {exerciseTypesLabel(profile.exerciseTypes)}
+                </CardDescription>
+              ) : null}
             </div>
           ) : null}
         </Card>

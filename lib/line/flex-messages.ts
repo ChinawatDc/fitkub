@@ -194,21 +194,30 @@ export function dailyPlanFlexMessage(input: {
   displayName: string;
   calorieBudget: number;
   tdee: number;
-  meals: Array<{ meal_type: string; suggestion: string; calories: number }>;
+  meals: Array<{ meal_type: string; suggestion: string; calories: number; suggested_time?: string }>;
   workouts: Array<{ title: string; detail: string; minutes: number }>;
+  eatingStyleLabel?: string | null;
+  ifWindow?: { start: string; end: string; protocol: string } | null;
   dashboardUrl: string;
 }): LineFlexMessage {
   const mealLines = input.meals
     .slice(0, 4)
     .map((m) => {
       const label = mealLabel[m.meal_type] || m.meal_type;
-      return `${label}: ${m.suggestion} (~${m.calories})`;
+      const time = m.suggested_time ? ` ${m.suggested_time}` : "";
+      return `${label}${time}: ${m.suggestion} (~${m.calories})`;
     })
     .join("\n");
   const workoutLines = input.workouts
-    .slice(0, 2)
+    .slice(0, 3)
     .map((w) => `${w.title} ${w.minutes} นาที — ${w.detail}`)
     .join("\n");
+
+  const styleBits: string[] = [];
+  if (input.eatingStyleLabel) styleBits.push(input.eatingStyleLabel);
+  if (input.ifWindow) {
+    styleBits.push(`IF ${input.ifWindow.protocol} ${input.ifWindow.start}–${input.ifWindow.end}`);
+  }
 
   const rows: FlexComponent[] = [
     {
@@ -227,6 +236,21 @@ export function dailyPlanFlexMessage(input: {
       margin: "sm",
       wrap: true,
     },
+  ];
+
+  if (styleBits.length) {
+    rows.push({
+      type: "text",
+      text: styleBits.join(" · "),
+      size: "sm",
+      color: MINT,
+      margin: "sm",
+      wrap: true,
+      weight: "bold",
+    });
+  }
+
+  rows.push(
     {
       type: "text",
       text: "แนะนำมื้อ (ประมาณการ)",
@@ -276,7 +300,7 @@ export function dailyPlanFlexMessage(input: {
         },
       ],
     },
-  ];
+  );
 
   return {
     type: "flex",

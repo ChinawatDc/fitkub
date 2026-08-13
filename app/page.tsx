@@ -6,7 +6,7 @@ export default function HomePage() {
       <p className="text-sm tracking-wide text-emerald-800">LINE × Nutrition</p>
       <h1
         className="text-5xl font-semibold text-emerald-950"
-        style={{ fontFamily: "var(--font-fitkub-display), serif" }}
+        style={{ fontFamily: "var(--font-fitkub-display), 'Mali', sans-serif" }}
       >
         FitKub
       </h1>
