@@ -2,6 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { PageHeader } from "@/components/liff/page-header";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useLiff } from "@/lib/line/liff";
 
@@ -37,21 +39,24 @@ export default function VerifyPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 py-8">
-      <h1 className="text-2xl font-semibold text-emerald-900">ยืนยันกลุ่ม FitKub</h1>
-      <p className="text-stone-600">
+    <main className="flex flex-col gap-6 py-6">
+      <PageHeader title="ยืนยันกลุ่ม FitKub" subtitle="เปิดใช้งานบอทในกลุ่มนี้" />
+
+      <Alert variant="warning">
         กลุ่มที่ยังไม่ยืนยันภายใน 15 นาที บอทจะออกจากกลุ่มอัตโนมัติ
-      </p>
-      {!groupId && <p className="text-red-600">ไม่พบ group_id</p>}
-      {error && <p className="text-red-600">{error}</p>}
+      </Alert>
+
+      {!groupId && <Alert variant="error">ไม่พบ group_id ในลิงก์</Alert>}
+      {error && <Alert variant="error">{error}</Alert>}
       {!ready && !error && <p className="text-stone-500">กำลังเข้าสู่ระบบ LINE…</p>}
+
       {ready && (
-        <>
+        <div className="flex flex-col gap-4">
           <p className="text-sm text-stone-700">เข้าสู่ระบบเป็น: {profile?.displayName}</p>
           <Button disabled={!groupId || busy} onClick={() => void confirm()}>
             {busy ? "กำลังยืนยัน…" : "ยืนยันกลุ่มนี้"}
           </Button>
-        </>
+        </div>
       )}
       {status && <p className="text-sm text-stone-800">{status}</p>}
     </main>
