@@ -19,6 +19,13 @@ export async function POST(req: Request) {
 
   const payload = JSON.parse(body) as { events?: unknown[] };
   const events = (payload.events || []) as Parameters<typeof handleLineEvents>[0];
+  console.info("line.webhook", {
+    eventCount: events.length,
+    types: events.map((e) => ({
+      type: (e as { type?: string }).type,
+      messageType: (e as { message?: { type?: string } }).message?.type ?? null,
+    })),
+  });
   await handleLineEvents(events);
 
   // Backup for platforms that cannot run */5 cron

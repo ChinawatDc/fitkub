@@ -4,8 +4,8 @@
 LINE webhook ต้องตอบเร็ว Vision ช้าอาจทำให้ timeout / reply ไม่ครบ
 
 ## สัญญาณว่าต้องทำ queue (V0.2)
-- [ ] Vercel function timeout / client เห็น reply ค้างบ่อย
-- [ ] logs แสดง vision > ~8–10s เป็นประจำ
+- [x] Vercel log เคยเห็น execution ~13s / response ~5s เมื่อโหลดรูปบน path หลัก (2026-08-13)
+- [ ] logs แสดง vision > ~8–10s เป็นประจำหลังย้าย download เข้า `after()`
 - [ ] user รายงานว่ารูปแล้วไม่มีสรุปแม้กลุ่ม active
 
 ## Options
@@ -15,10 +15,11 @@ LINE webhook ต้องตอบเร็ว Vision ช้าอาจทำ�
 | QStash / similar | เหมาะ Vercel | เพิ่ม vendor |
 | BullMQ + Redis | ควบคุมได้ | ops มากขึ้น |
 
-## Decision (2026-08-13)
-- เลือก: **คง sync + ack เร็ว** (`reply` กำลังวิเคราะห์ → `after()` process vision) — **ไม่ขึ้น QStash/BullMQ ใน V0.2**
-- เหตุผล: ยังไม่มีสัญญาณ P0 timeout จาก production; infra queue เพิ่ม ops โดยไม่จำเป็น
-- เลื่อนไป: ทำเมื่อมีสัญญาณใน checklist ด้านบน (หรือ V0.2+ patch)
+## Decision (2026-08-13, อัปเดต)
+- เลือก: **ack เร็ว + `after()`** — reply “กำลังวิเคราะห์” + insert food_log บน path หลัก; **download + vision + push Flex กลับกลุ่ม** ใน `after()`
+- ผลวิเคราะห์: ภาษาไทย + hero รูป (R2 presigned); **ไม่ DM user**
+- แผนเช้า cron/onboard: **1:1**; on-demand `/แผน` reply ในแชทที่พิมพ์
+- **ยังไม่ขึ้น QStash/BullMQ** จนกว่า checklist ด้านบนจะมีสัญญาณ P0 หลังแพตช์นี้
 - ADR: ไม่จำเป็นจนกว่าจะเปลี่ยนไปใช้ queue
 
 รายละเอียด implement ถ้ากลับมาทำ → [03-v0.2-habits-weekly/queue-vision.md](../03-v0.2-habits-weekly/queue-vision.md)

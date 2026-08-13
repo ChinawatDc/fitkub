@@ -18,7 +18,7 @@ import {
   verifyButtonsMessage,
   welcomeMemberButtonsMessage,
 } from "@/lib/line/client";
-import { sumCaloriesToday, upsertWeight } from "@/lib/nutrition/plans";
+import { sumCaloriesToday, upsertWeight, getOrCreateTodayPlanForUser, toDailyPlanFlex } from "@/lib/nutrition/plans";
 import { entitlementBlockReason } from "@/lib/tenant";
 import { upsertUserByLineId } from "@/lib/users";
 import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
@@ -46,6 +46,12 @@ export async function handleLineEvents(events: LineEvent[]) {
 }
 
 async function handleOne(event: LineEvent) {
+  console.info("line.event", {
+    type: event.type,
+    messageType: event.message?.type ?? null,
+    hasGroup: Boolean(event.source?.groupId),
+  });
+
   if (event.type === "join") {
     await handleJoin(event);
     return;
@@ -225,15 +231,29 @@ async function handleImage(event: LineEvent) {
     })
     .returning();
 
-  const bytes = await downloadMessageContent(messageId);
-
   after(async () => {
-    await processFoodImageJob({
-      foodLogId: log.id,
-      lineUserId,
-      imageBytes: bytes,
-    });
-    await trackEvent("food_logged", { userId: user.id, groupId: group.id });
+    try {
+      const bytes = await downloadMessageContent(messageId);
+      await processFoodImageJob({
+        foodLogId: log.id,
+        lineGroupId,
+        imageBytes: bytes,
+      });
+      await trackEvent("food_logged", { userId: user.id, groupId: group.id });
+    } catch (e) {
+      console.error("food image after() failed", e instanceof Error ? e.message : e);
+      await captureException(e, { route: "line.image.after" });
+      try {
+        await pushMessage(lineGroupId, [
+          {
+            type: "text",
+            text: "วิเคราะห์รูปไม่สำเร็จ — ลองส่งรูปใหม่อีกครั้ง",
+          },
+        ]);
+      } catch {
+        /* ignore */
+      }
+    }
   });
 }
 
@@ -263,6 +283,25 @@ async function handleText(event: LineEvent) {
   }
 
   const user = await upsertUserByLineId({ lineUserId });
+
+  if (text === "/แผน" || text === "แผนวันนี้") {
+    const plan = await getOrCreateTodayPlanForUser(user.id);
+    if (!plan) {
+      await replyMessage(replyToken, [
+        {
+          type: "text",
+          text: [
+            "ยังสร้างแผนวันนี้ไม่ได้ — ตั้งโปรไฟล์ให้ครบก่อนนะ",
+            `เปิด: ${getAppBaseUrl()}/liff/onboarding`,
+          ].join("\n"),
+        },
+      ]);
+      return;
+    }
+    await replyMessage(replyToken, [toDailyPlanFlex(plan)]);
+    return;
+  }
+
   const weightMatch = text.match(/^\/น้ำหนัก\s+(\d+(?:\.\d+)?)\s*$/);
   if (weightMatch) {
     const kg = Number(weightMatch[1]);
@@ -309,6 +348,7 @@ async function handleText(event: LineEvent) {
           `งบ: ${budget} kcal`,
           profile?.onboardingCompleted ? "" : "(ยังไม่ onboard — งบอาจยังไม่มี)",
           `ดูรายละเอียด: ${getAppBaseUrl()}/liff/dashboard`,
+          `แผนมื้อ: พิมพ์ /แผน`,
           `เมนู: พิมพ์ /เมนู`,
         ]
           .filter(Boolean)
@@ -322,7 +362,7 @@ async function handleText(event: LineEvent) {
     await replyMessage(replyToken, [
       {
         type: "text",
-        text: "คำสั่งที่ใช้ได้:\n/เมนู\n/ช่วยเหลือ\n/น้ำหนัก 65.5\n/น้ำ 8\n/นอน 7\n/ออกกำลัง 30\n/สรุปวันนี้",
+        text: "คำสั่งที่ใช้ได้:\n/เมนู\n/ช่วยเหลือ\n/แผน\n/น้ำหนัก 65.5\n/น้ำ 8\n/นอน 7\n/ออกกำลัง 30\n/สรุปวันนี้",
       },
     ]);
   }

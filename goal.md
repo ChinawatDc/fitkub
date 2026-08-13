@@ -12,7 +12,7 @@
 - [x] คำสั่งข้อความ: `/น้ำหนัก <kg>`, `/สรุปวันนี้`
 - [x] LIFF onboarding: โปรไฟล์ + เป้าแคลพรีเซ็ต + แบบกิน/IF + ออกกำลัง → `onboarding_completed`
 - [x] TDEE (Mifflin-St Jeor) + calorie budget (preset %) + plan engine (มื้อ/ออกกำลังจาก prefs)
-- [x] Cron เช้า: push แผนเข้ากลุ่มเป็น Flex (มี `CRON_SECRET`) — หลัง onboard สร้างแผนวันนี้ทันที
+- [x] Cron เช้า: push แผน **1:1** เป็น Flex (มี `CRON_SECRET`) — หลัง onboard สร้างแผนวันนี้ทันที; ผลรูปอาหารกลับ**กลุ่ม** (ไทย + รูปใน card); `/แผน` on-demand
 - [x] Dashboard พื้นฐาน: กราฟน้ำหนัก, food log ย้อนหลัง, แก้ไขค่า AI
 - [x] Security checklist จาก spec §9 ผ่านขั้นต่ำในโค้ด (signature, cron secret, R2 private, verify expiry)
 - [ ] ใช้จริง 2 คน ≥ 2 สัปดาห์โดยไม่ต้อง manual fix (Evidence ด้านล่าง) — **ทำหลัง deploy + e2e ตาม docs/DEPLOY.md**

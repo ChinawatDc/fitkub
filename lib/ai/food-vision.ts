@@ -18,10 +18,13 @@ export type FoodVisionResult = z.infer<typeof foodVisionSchema>;
 
 const SYSTEM = `You are a nutrition estimator for Thai and international meals.
 Estimate from a food photo. Return JSON only, no markdown.
-Be conservative with portions when unsure. Values are estimates.`;
+Be conservative with portions when unsure. Values are estimates.
+food_name and notes MUST be written in Thai (ภาษาไทย) — everyday Thai dish names, e.g. "ข้าวผัดกุ้ง", not English.
+meal_type_guess and confidence stay English enums as specified.`;
 
-const USER_PROMPT = `Estimate nutrition for this meal. Respond with JSON only:
-{"food_name":"string","meal_type_guess":"breakfast|lunch|dinner|snack","estimated_calories":number,"protein_g":number,"carbs_g":number,"fat_g":number,"confidence":"low|medium|high","notes":"string"}`;
+const USER_PROMPT = `ประมาณโภชนาการจากรูปนี้ ตอบเป็น JSON เท่านั้น:
+{"food_name":"ชื่ออาหารภาษาไทย","meal_type_guess":"breakfast|lunch|dinner|snack","estimated_calories":number,"protein_g":number,"carbs_g":number,"fat_g":number,"confidence":"low|medium|high","notes":"หมายเหตุภาษาไทย"}
+food_name และ notes ต้องเป็นภาษาไทย`;
 
 function parseVisionText(text: string): { parsed: FoodVisionResult; raw: unknown } {
   const jsonMatch = text.match(/\{[\s\S]*\}/);

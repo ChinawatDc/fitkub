@@ -261,7 +261,7 @@ export default function LiffProfilePage() {
       {completed ? (
         <Card className="flex flex-col gap-3">
           <CardTitle>การแจ้งเตือน</CardTitle>
-          <CardDescription>แผนเช้า · นิสัยเย็น · สรุปสัปดาห์ (1:1)</CardDescription>
+          <CardDescription>แผนเช้า (1:1) · นิสัยเย็น · สรุปสัปดาห์</CardDescription>
           <Button
             type="button"
             variant="secondary"

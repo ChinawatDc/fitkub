@@ -48,11 +48,20 @@ type FlexBox = {
   alignItems?: string;
 };
 
-type FlexComponent = FlexText | FlexButton | FlexBox | FlexSeparator;
+type FlexImage = {
+  type: "image";
+  url: string;
+  size?: string;
+  aspectRatio?: string;
+  aspectMode?: "cover" | "fit";
+};
+
+type FlexComponent = FlexText | FlexButton | FlexBox | FlexSeparator | FlexImage;
 
 export type FlexBubble = {
   type: "bubble";
   size?: "nano" | "micro" | "kilo" | "mega" | "giga";
+  hero?: FlexImage;
   header?: FlexBox;
   body?: FlexBox;
   footer?: FlexBox;
@@ -331,6 +340,7 @@ export function foodAnalysisFlexMessage(input: {
   confidence: string;
   notes?: string | null;
   editUrl: string;
+  imageUrl?: string;
 }): LineFlexMessage {
   const meal = mealLabel[input.mealType] || input.mealType;
   const conf = confidenceLabel[input.confidence] || input.confidence;
@@ -401,22 +411,34 @@ export function foodAnalysisFlexMessage(input: {
     });
   }
 
+  const bubbleContents: FlexBubble = {
+    type: "bubble",
+    size: "mega",
+    header: header("ฟิตกับ", "ผลวิเคราะห์อาหาร"),
+    body: {
+      type: "box",
+      layout: "vertical",
+      backgroundColor: FOAM,
+      paddingAll: "20px",
+      contents: rows,
+    },
+    footer: footerButtons([{ type: "uri", label: "แก้ไขค่า", uri: input.editUrl }]),
+  };
+
+  if (input.imageUrl) {
+    bubbleContents.hero = {
+      type: "image",
+      url: input.imageUrl,
+      size: "full",
+      aspectRatio: "20:13",
+      aspectMode: "cover",
+    };
+  }
+
   return {
     type: "flex",
     altText,
-    contents: {
-      type: "bubble",
-      size: "mega",
-      header: header("ฟิตกับ", "ผลวิเคราะห์อาหาร"),
-      body: {
-        type: "box",
-        layout: "vertical",
-        backgroundColor: FOAM,
-        paddingAll: "20px",
-        contents: rows,
-      },
-      footer: footerButtons([{ type: "uri", label: "แก้ไขค่า", uri: input.editUrl }]),
-    },
+    contents: bubbleContents,
   };
 }
 

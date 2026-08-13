@@ -10,6 +10,7 @@ import {
   weightLogs,
 } from "@/lib/db/schema";
 import { dailyPlanFlexMessage } from "@/lib/line/flex-messages";
+import type { LineFlexMessage } from "@/lib/line/flex-messages";
 import { pushMessage } from "@/lib/line/client";
 import { getNotificationPrefs } from "@/lib/notifications/prefs";
 import { buildSuggestedPlan } from "@/lib/nutrition/plan-engine";
@@ -30,7 +31,6 @@ import {
   parseSuggestedPlan,
   type SuggestedPlanPayload,
 } from "@/lib/nutrition/tdee";
-import { listActiveGroupsForUser } from "@/lib/tenant";
 import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
 
 export type GeneratedDailyPlan = {
@@ -47,6 +47,21 @@ function hhmmFromTime(value: string | null | undefined): string | null {
   const m = /^(\d{1,2}):(\d{2})/.exec(value);
   if (!m) return null;
   return `${String(Number(m[1])).padStart(2, "0")}:${m[2]}`;
+}
+
+export function toDailyPlanFlex(plan: GeneratedDailyPlan): LineFlexMessage {
+  return dailyPlanFlexMessage({
+    displayName: plan.displayName,
+    calorieBudget: plan.budget,
+    tdee: plan.tdee,
+    meals: plan.payload.meals,
+    workouts: plan.payload.workouts,
+    eatingStyleLabel: plan.payload.eatingStyle
+      ? eatingStyleLabel(plan.payload.eatingStyle)
+      : null,
+    ifWindow: plan.payload.ifWindow || null,
+    dashboardUrl: `${getAppBaseUrl()}/liff/dashboard`,
+  });
 }
 
 export async function generateDailyPlanForUser(
@@ -127,61 +142,73 @@ export async function generateDailyPlanForUser(
   return { planDate, tdee, budget, displayName, payload, summaryText };
 }
 
-export async function pushDailyPlanToGroups(
+/** Load today's plan or generate if missing. */
+export async function getOrCreateTodayPlanForUser(
   userId: string,
-  plan: GeneratedDailyPlan,
-): Promise<{ groups: number; ok: boolean }> {
-  const groups = await listActiveGroupsForUser(userId);
-  if (groups.length === 0) {
-    return { groups: 0, ok: true };
-  }
-
+): Promise<GeneratedDailyPlan | null> {
   const db = getDb();
-  const flex = dailyPlanFlexMessage({
-    displayName: plan.displayName,
-    calorieBudget: plan.budget,
-    tdee: plan.tdee,
-    meals: plan.payload.meals,
-    workouts: plan.payload.workouts,
-    eatingStyleLabel: plan.payload.eatingStyle
-      ? eatingStyleLabel(plan.payload.eatingStyle)
-      : null,
-    ifWindow: plan.payload.ifWindow || null,
-    dashboardUrl: `${getAppBaseUrl()}/liff/dashboard`,
+  const planDate = bangkokDateString();
+  const existing = await db.query.dailyPlans.findFirst({
+    where: and(eq(dailyPlans.userId, userId), eq(dailyPlans.planDate, planDate)),
   });
-
-  let ok = true;
-  for (const g of groups) {
-    try {
-      await pushMessage(g.lineGroupId, [flex]);
-      await db.insert(notificationLogs).values({
-        userId,
-        groupId: g.groupId,
-        type: "daily_plan",
-        payload: { planDate: plan.planDate, calorieBudget: plan.budget, channel: "group" },
-        status: "sent",
-      });
-    } catch (e) {
-      ok = false;
-      await db.insert(notificationLogs).values({
-        userId,
-        groupId: g.groupId,
-        type: "daily_plan",
-        payload: {
-          planDate: plan.planDate,
-          error: e instanceof Error ? e.message : "push failed",
-          channel: "group",
-        },
-        status: "failed",
-      });
-    }
+  if (existing) {
+    const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
+    const payload = parseSuggestedPlan(existing.suggestedMeals);
+    return {
+      planDate: existing.planDate,
+      tdee: Number(existing.tdee || 0),
+      budget: Number(existing.calorieBudget || 0),
+      displayName: user?.displayName || "คุณ",
+      payload,
+      summaryText: existing.summaryText || "",
+    };
   }
-
-  if (ok) await trackEvent("daily_plan_sent", { userId });
-  return { groups: groups.length, ok };
+  return generateDailyPlanForUser(userId);
 }
 
-/** Generate plan and push Flex to active groups (respects notification prefs). */
+/** Push daily plan Flex to the user 1:1 (not group). */
+export async function pushDailyPlanToUser(
+  userId: string,
+  plan: GeneratedDailyPlan,
+): Promise<{ ok: boolean }> {
+  const db = getDb();
+  const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
+  if (!user?.lineUserId) return { ok: false };
+
+  const flex = toDailyPlanFlex(plan);
+
+  try {
+    await pushMessage(user.lineUserId, [flex]);
+    await db.insert(notificationLogs).values({
+      userId,
+      type: "daily_plan",
+      payload: { planDate: plan.planDate, calorieBudget: plan.budget, channel: "line_1to1" },
+      status: "sent",
+    });
+    await trackEvent("daily_plan_sent", { userId });
+    return { ok: true };
+  } catch (e) {
+    await db.insert(notificationLogs).values({
+      userId,
+      type: "daily_plan",
+      payload: {
+        planDate: plan.planDate,
+        error: e instanceof Error ? e.message : "push failed",
+        channel: "line_1to1",
+      },
+      status: "failed",
+    });
+    return { ok: false };
+  }
+}
+
+/** @deprecated use pushDailyPlanToUser */
+export async function pushDailyPlanToGroups(userId: string, plan: GeneratedDailyPlan) {
+  const result = await pushDailyPlanToUser(userId, plan);
+  return { groups: 0, ok: result.ok };
+}
+
+/** Generate plan and push Flex 1:1 (respects notification prefs). */
 export async function generateAndPushDailyPlanForUser(userId: string) {
   const prefs = await getNotificationPrefs(userId);
   if (!prefs.dailyPlanEnabled) {
@@ -191,11 +218,11 @@ export async function generateAndPushDailyPlanForUser(userId: string) {
   const plan = await generateDailyPlanForUser(userId);
   if (!plan) return null;
 
-  const push = await pushDailyPlanToGroups(userId, plan);
+  const push = await pushDailyPlanToUser(userId, plan);
   return { ...plan, ...push };
 }
 
-/** After onboarding: always write today's plan; push only if prefs allow. */
+/** After onboarding: always write today's plan; push 1:1 only if prefs allow. */
 export async function generateDailyPlanAfterOnboarding(userId: string) {
   const plan = await generateDailyPlanForUser(userId);
   if (!plan) return null;
@@ -205,7 +232,7 @@ export async function generateDailyPlanAfterOnboarding(userId: string) {
     return { ...plan, pushed: false as const, reason: "prefs_disabled" };
   }
 
-  const push = await pushDailyPlanToGroups(userId, plan);
+  const push = await pushDailyPlanToUser(userId, plan);
   return { ...plan, pushed: true as const, ...push };
 }
 
