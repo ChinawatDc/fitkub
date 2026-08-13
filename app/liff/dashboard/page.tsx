@@ -8,6 +8,7 @@ import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useDashboardSummary } from "@/lib/liff/use-dashboard-data";
 import { useLiff } from "@/lib/line/liff";
+import { mealTypeLabel, parseSuggestedPlan } from "@/lib/nutrition/tdee";
 import { isoToThaiDisplay } from "@/lib/thai-date";
 
 export default function LiffDashboardPage() {
@@ -32,6 +33,7 @@ export default function LiffDashboardPage() {
   const budget = summary?.plan?.calorieBudget ? Number(summary.plan.calorieBudget) : null;
   const eaten = summary ? Math.round(summary.caloriesToday) : 0;
   const pct = budget && budget > 0 ? (eaten / budget) * 100 : 0;
+  const suggested = parseSuggestedPlan(summary?.plan?.suggestedMeals);
 
   return (
     <main className="flex flex-col gap-6 py-6">
@@ -53,16 +55,42 @@ export default function LiffDashboardPage() {
               / {summary?.plan?.calorieBudget ?? "—"} kcal
             </span>
           </p>
+          {summary?.plan?.tdee ? (
+            <CardDescription>TDEE ≈ {summary.plan.tdee} kcal</CardDescription>
+          ) : null}
           {budget != null && budget > 0 ? <Progress value={pct} /> : null}
-          {summary?.plan?.summaryText ? (
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">
-              {summary.plan.summaryText}
-            </p>
-          ) : (
+
+          {suggested.meals.length > 0 ? (
+            <div className="flex flex-col gap-2 border-t border-emerald-100/80 pt-3">
+              <p className="text-sm font-medium text-emerald-900">แนะนำมื้อ (ประมาณการ)</p>
+              <ul className="flex flex-col gap-1.5 text-sm text-stone-700">
+                {suggested.meals.map((m) => (
+                  <li key={`${m.meal_type}-${m.calories}`}>
+                    {mealTypeLabel(m.meal_type)}: {m.suggestion} (~{m.calories} kcal)
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {suggested.workouts.length > 0 ? (
+            <div className="flex flex-col gap-2 border-t border-emerald-100/80 pt-3">
+              <p className="text-sm font-medium text-emerald-900">แนะนำออกกำลังกาย</p>
+              <ul className="flex flex-col gap-1.5 text-sm text-stone-700">
+                {suggested.workouts.map((w) => (
+                  <li key={`${w.title}-${w.minutes}`}>
+                    {w.title} ({w.minutes} นาที) — {w.detail}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {!summary?.plan ? (
             <p className="text-sm text-stone-500">
-              ยังไม่มีแผนเช้า — จะได้รับผ่าน LINE หลังตั้งโปรไฟล์ครบ
+              ยังไม่มีแผนวันนี้ — ตั้งโปรไฟล์ให้ครบแล้วระบบจะสร้างทันที และส่งการ์ดในกลุ่ม หรือรอครอนเช้า 06:30
             </p>
-          )}
+          ) : null}
         </Card>
       )}
 

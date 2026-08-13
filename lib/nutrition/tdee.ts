@@ -74,23 +74,73 @@ export function buildDailyPlanSummary(input: {
   displayName: string;
   tdee: number;
   calorieBudget: number;
-  suggestedMeals: Array<{ meal_type: string; suggestion: string; calories: number }>;
+  meals: MealSuggestion[];
+  workouts: WorkoutSuggestion[];
 }): string {
-  const meals = input.suggestedMeals
-    .map((m) => `• ${m.meal_type}: ${m.suggestion} (~${m.calories} kcal)`)
+  const meals = input.meals
+    .map((m) => `• ${mealTypeLabel(m.meal_type)}: ${m.suggestion} (~${m.calories} kcal)`)
+    .join("\n");
+  const workouts = input.workouts
+    .map((w) => `• ${w.title}: ${w.detail} (~${w.minutes} นาที)`)
     .join("\n");
   return [
-    `สวัสดี ${input.displayName} ☀️ แผนวันนี้จาก FitKub`,
+    `สวัสดี ${input.displayName} — แผนวันนี้จาก FitKub`,
     `งบแคลอรี่: ${input.calorieBudget} kcal (TDEE ~${input.tdee})`,
     "",
-    "แนะนำมื้อง่าย ๆ:",
+    "แนะนำมื้อ (ประมาณการ):",
     meals,
     "",
-    "ส่งรูปอาหารในกลุ่ม LINE ได้เลย — ค่าเป็นประมาณการ แก้ได้ในแอป",
+    "แนะนำออกกำลังกาย:",
+    workouts,
+    "",
+    "ส่งรูปอาหารในกลุ่ม LINE ได้เลย — แก้ค่าได้ในแอป",
   ].join("\n");
 }
 
-export function defaultSuggestedMeals(calorieBudget: number) {
+export type MealSuggestion = {
+  meal_type: string;
+  suggestion: string;
+  calories: number;
+};
+
+export type WorkoutSuggestion = {
+  title: string;
+  detail: string;
+  minutes: number;
+};
+
+export type SuggestedPlanPayload = {
+  meals: MealSuggestion[];
+  workouts: WorkoutSuggestion[];
+};
+
+export function mealTypeLabel(mealType: string): string {
+  const map: Record<string, string> = {
+    breakfast: "เช้า",
+    lunch: "กลางวัน",
+    dinner: "เย็น",
+    snack: "ของว่าง",
+  };
+  return map[mealType] || mealType;
+}
+
+/** Normalize legacy array or new { meals, workouts } shape. */
+export function parseSuggestedPlan(raw: unknown): SuggestedPlanPayload {
+  if (!raw) return { meals: [], workouts: [] };
+  if (Array.isArray(raw)) {
+    return { meals: raw as MealSuggestion[], workouts: [] };
+  }
+  if (typeof raw === "object") {
+    const o = raw as { meals?: MealSuggestion[]; workouts?: WorkoutSuggestion[] };
+    return {
+      meals: Array.isArray(o.meals) ? o.meals : [],
+      workouts: Array.isArray(o.workouts) ? o.workouts : [],
+    };
+  }
+  return { meals: [], workouts: [] };
+}
+
+export function defaultSuggestedMeals(calorieBudget: number): MealSuggestion[] {
   const breakfast = Math.round(calorieBudget * 0.25);
   const lunch = Math.round(calorieBudget * 0.35);
   const dinner = Math.round(calorieBudget * 0.3);
@@ -101,4 +151,36 @@ export function defaultSuggestedMeals(calorieBudget: number) {
     { meal_type: "dinner", suggestion: "โปรตีนย่าง/ต้ม + ผัก", calories: dinner },
     { meal_type: "snack", suggestion: "โยเกิร์ตหรือผลไม้", calories: snack },
   ];
+}
+
+export function defaultSuggestedWorkouts(activity: ActivityLevel): WorkoutSuggestion[] {
+  switch (activity) {
+    case "sedentary":
+      return [
+        { title: "เดินเบา", detail: "เดินรอบบ้าน/ออฟฟิศ ต่อเนื่อง", minutes: 25 },
+        { title: "ยืดเหยียด", detail: "คอ ไหล่ หลังส่วนล่าง", minutes: 10 },
+      ];
+    case "light":
+      return [
+        { title: "เดินเร็ว", detail: "เดินให้หายใจแรงขึ้นเล็กน้อย", minutes: 30 },
+        { title: "บอดี้เวทเบา", detail: "สควอต / วอลล์พุชอัพ", minutes: 15 },
+      ];
+    case "moderate":
+      return [
+        { title: "คาร์ดิโอ", detail: "เดินเร็วหรือปั่นจักรยานเบา", minutes: 35 },
+        { title: "แรงต้าน", detail: "สควอต แรง / แพลงก์", minutes: 20 },
+      ];
+    case "active":
+      return [
+        { title: "คาร์ดิโอ", detail: "วิ่งจ็อกหรือ HIIT เบา", minutes: 30 },
+        { title: "แรงต้าน", detail: "ยกน้ำหนักหรือบอดี้เวทเต็มชุด", minutes: 25 },
+      ];
+    case "very_active":
+      return [
+        { title: "เทรนหลัก", detail: "คาร์ดิโอเข้มหรือกีฬาที่ชอบ", minutes: 40 },
+        { title: "คูลดาวน์", detail: "ยืด + หายใจผ่อนคลาย", minutes: 15 },
+      ];
+    default:
+      return [{ title: "เดิน", detail: "เดินให้ครบก้าว", minutes: 30 }];
+  }
 }

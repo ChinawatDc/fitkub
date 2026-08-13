@@ -11,6 +11,7 @@ export type DashboardSummary = {
     calorieBudget?: string | null;
     tdee?: string | null;
     summaryText?: string | null;
+    suggestedMeals?: unknown;
   } | null;
 };
 

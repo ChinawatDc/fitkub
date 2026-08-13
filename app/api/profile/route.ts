@@ -1,8 +1,11 @@
 import { eq } from "drizzle-orm";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { trackEvent } from "@/lib/analytics";
 import { getDb } from "@/lib/db/client";
 import { userProfiles } from "@/lib/db/schema";
 import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
+import { generateDailyPlanAfterOnboarding, generateDailyPlanForUser } from "@/lib/nutrition/plans";
+import { captureException } from "@/lib/sentry";
 
 export async function GET(req: Request) {
   try {
@@ -44,6 +47,9 @@ export async function PUT(req: Request) {
       where: eq(userProfiles.userId, user.id),
     });
 
+    const wasComplete = Boolean(existing?.onboardingCompleted);
+    const willComplete = body.complete ?? existing?.onboardingCompleted ?? false;
+
     const patch = {
       birthDate: body.birthDate ?? existing?.birthDate ?? null,
       gender: body.gender ?? existing?.gender ?? null,
@@ -70,7 +76,7 @@ export async function PUT(req: Request) {
       notes: body.notes ?? existing?.notes ?? null,
       habitPingEnabled:
         body.habitPingEnabled ?? existing?.habitPingEnabled ?? true,
-      onboardingCompleted: body.complete ?? existing?.onboardingCompleted ?? false,
+      onboardingCompleted: willComplete,
       updatedAt: new Date(),
     };
 
@@ -83,6 +89,27 @@ export async function PUT(req: Request) {
     const profile = await db.query.userProfiles.findFirst({
       where: eq(userProfiles.userId, user.id),
     });
+
+    const becomingComplete = !wasComplete && Boolean(willComplete);
+    if (becomingComplete) {
+      after(async () => {
+        try {
+          await generateDailyPlanAfterOnboarding(user.id);
+          await trackEvent("onboarding_completed", { userId: user.id });
+        } catch (e) {
+          await captureException(e, { route: "profile.onboard.daily_plan" });
+        }
+      });
+    } else if (willComplete && body.complete === true) {
+      after(async () => {
+        try {
+          await generateDailyPlanForUser(user.id);
+        } catch (e) {
+          await captureException(e, { route: "profile.refresh.daily_plan" });
+        }
+      });
+    }
+
     return NextResponse.json({ ok: true, profile });
   } catch (e) {
     if (e instanceof LineAuthError) return lineAuthErrorResponse(e);

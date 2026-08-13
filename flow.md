@@ -27,9 +27,9 @@
 3. `user_profiles.onboarding_completed = true`
 
 ### F4 — แผนเช้า (Daily Plan)
-1. Cron ~06:30 → `/api/cron/daily-plan` (+ secret)
-2. ทุก user ที่ onboard แล้ว: คำนวณ TDEE → deficit ตามเป้า → สร้าง `daily_plans`
-3. Push ข้อความสรุปเข้า 1:1 (ไม่เข้ากลุ่มโดยดีฟอลต์)
+1. หลัง onboard ครบ → สร้าง `daily_plans` วันนี้ทันที + Flex card ในกลุ่ม active (มีชื่อ)
+2. Cron ~06:30 → `/api/cron/daily-plan` (+ secret)
+3. ทุก user ที่ onboard แล้ว (+ prefs เปิด): คำนวณ TDEE → แผนมื้อ+ออกกำลัง → บันทึก → Flex ในกลุ่ม (ไม่ส่ง 1:1)
 4. บันทึก `notification_logs`
 
 ### F5 — น้ำหนัก & สรุปวันนี้ (คำสั่งข้อความ)

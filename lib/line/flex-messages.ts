@@ -190,6 +190,113 @@ const confidenceLabel: Record<string, string> = {
   high: "สูง",
 };
 
+export function dailyPlanFlexMessage(input: {
+  displayName: string;
+  calorieBudget: number;
+  tdee: number;
+  meals: Array<{ meal_type: string; suggestion: string; calories: number }>;
+  workouts: Array<{ title: string; detail: string; minutes: number }>;
+  dashboardUrl: string;
+}): LineFlexMessage {
+  const mealLines = input.meals
+    .slice(0, 4)
+    .map((m) => {
+      const label = mealLabel[m.meal_type] || m.meal_type;
+      return `${label}: ${m.suggestion} (~${m.calories})`;
+    })
+    .join("\n");
+  const workoutLines = input.workouts
+    .slice(0, 2)
+    .map((w) => `${w.title} ${w.minutes} นาที — ${w.detail}`)
+    .join("\n");
+
+  const rows: FlexComponent[] = [
+    {
+      type: "text",
+      text: input.displayName,
+      weight: "bold",
+      size: "xl",
+      color: INK,
+      wrap: true,
+    },
+    {
+      type: "text",
+      text: `งบ ~${input.calorieBudget} kcal · TDEE ~${input.tdee}`,
+      size: "sm",
+      color: MUTED,
+      margin: "sm",
+      wrap: true,
+    },
+    {
+      type: "text",
+      text: "แนะนำมื้อ (ประมาณการ)",
+      weight: "bold",
+      size: "sm",
+      color: MINT,
+      margin: "lg",
+    },
+    {
+      type: "text",
+      text: mealLines || "—",
+      size: "sm",
+      color: INK,
+      wrap: true,
+      margin: "sm",
+    },
+    {
+      type: "text",
+      text: "ออกกำลังกาย",
+      weight: "bold",
+      size: "sm",
+      color: MINT,
+      margin: "lg",
+    },
+    {
+      type: "text",
+      text: workoutLines || "—",
+      size: "sm",
+      color: INK,
+      wrap: true,
+      margin: "sm",
+    },
+    {
+      type: "box",
+      layout: "vertical",
+      margin: "lg",
+      paddingAll: "10px",
+      backgroundColor: PEACH,
+      cornerRadius: "12px",
+      contents: [
+        {
+          type: "text",
+          text: "ประมาณการ — ปรับตามร่างกายได้",
+          size: "xs",
+          color: PEACH_INK,
+          weight: "bold",
+        },
+      ],
+    },
+  ];
+
+  return {
+    type: "flex",
+    altText: `แผนวันนี้ของ ${input.displayName}`,
+    contents: {
+      type: "bubble",
+      size: "mega",
+      header: header("ฟิตกับ", "แผนวันนี้"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: FOAM,
+        paddingAll: "20px",
+        contents: rows,
+      },
+      footer: footerButtons([{ type: "uri", label: "ดูวันนี้", uri: input.dashboardUrl }]),
+    },
+  };
+}
+
 export function foodAnalysisFlexMessage(input: {
   foodName: string;
   mealType: string;

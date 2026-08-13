@@ -30,7 +30,7 @@ vercel --prod
 - [ ] ตั้ง `CRON_SECRET` (Vercel Cron ส่ง `Authorization: Bearer <CRON_SECRET>`)
 - [ ] หลังใส่ env แล้ว **Redeploy**
 - [ ] เปิด `https://fitkub.vercel.app/api/health` — `ok: true` และ checks เป็น true ก่อนเทสบอท
-- [ ] ตรวจ `vercel.json` crons: daily-plan `23:30 UTC` (= 06:30 Asia/Bangkok; รวม verify-expiry), habit-evening `13:00 UTC` (= 20:00 Bangkok; อาทิตย์รัน weekly ด้วย)
+- [ ] ตรวจ `vercel.json` crons: daily-plan `23:30 UTC` (= 06:30 Asia/Bangkok; รวม verify-expiry; **ส่ง Flex แผนวันนี้เข้ากลุ่ม** ต่อคนที่ onboard — ไม่ใช่ 1:1), habit-evening `13:00 UTC` (= 20:00 Bangkok; อาทิตย์รัน weekly ด้วย)
 
 ถ้าเชิญบอทแล้วเงียบ: ดู Vercel Logs หา `Invalid signature` / `LINE event error` / DB error แล้วเทียบ secret/token บน Vercel กับ LINE Console
 

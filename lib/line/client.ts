@@ -56,6 +56,7 @@ export type LineMessage =
     };
 
 export {
+  dailyPlanFlexMessage,
   foodAnalysisFlexMessage,
   groupReadyButtonsMessage,
   menuButtonsMessage,

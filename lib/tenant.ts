@@ -52,6 +52,21 @@ export async function entitlementBlockReason(groupId: string): Promise<string | 
   return null;
 }
 
+export async function listActiveGroupsForUser(userId: string) {
+  const db = getDb();
+  const memberships = await db
+    .select({
+      groupId: lineGroups.id,
+      lineGroupId: lineGroups.lineGroupId,
+      groupName: lineGroups.groupName,
+      status: lineGroups.status,
+    })
+    .from(groupMembers)
+    .innerJoin(lineGroups, eq(groupMembers.groupId, lineGroups.id))
+    .where(and(eq(groupMembers.userId, userId), eq(lineGroups.status, "active")));
+  return memberships;
+}
+
 export async function assertCanAddMember(groupId: string) {
   const info = await getGroupWithMemberCount(groupId);
   if (!info) throw new TenantError("Group not found", 404);

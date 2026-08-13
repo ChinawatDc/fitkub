@@ -1,7 +1,17 @@
 import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { trackEvent } from "@/lib/analytics";
 import { getDb } from "@/lib/db/client";
-import { dailyPlans, foodLogs, userProfiles, weightLogs } from "@/lib/db/schema";
-import { bangkokDateString } from "@/lib/utils";
+import {
+  dailyPlans,
+  foodLogs,
+  notificationLogs,
+  userProfiles,
+  users,
+  weightLogs,
+} from "@/lib/db/schema";
+import { dailyPlanFlexMessage } from "@/lib/line/flex-messages";
+import { pushMessage } from "@/lib/line/client";
+import { getNotificationPrefs } from "@/lib/notifications/prefs";
 import {
   ActivityLevel,
   Gender,
@@ -11,24 +21,31 @@ import {
   calcCalorieBudget,
   calcTdee,
   defaultSuggestedMeals,
+  defaultSuggestedWorkouts,
+  parseSuggestedPlan,
+  type SuggestedPlanPayload,
 } from "@/lib/nutrition/tdee";
-import { pushMessage } from "@/lib/line/client";
-import { getNotificationPrefs } from "@/lib/notifications/prefs";
-import { notificationLogs, users } from "@/lib/db/schema";
-import { trackEvent } from "@/lib/analytics";
+import { listActiveGroupsForUser } from "@/lib/tenant";
+import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
 
-export async function generateAndPushDailyPlanForUser(userId: string) {
+export type GeneratedDailyPlan = {
+  planDate: string;
+  tdee: number;
+  budget: number;
+  displayName: string;
+  payload: SuggestedPlanPayload;
+  summaryText: string;
+};
+
+export async function generateDailyPlanForUser(
+  userId: string,
+): Promise<GeneratedDailyPlan | null> {
   const db = getDb();
   const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
   const profile = await db.query.userProfiles.findFirst({
     where: eq(userProfiles.userId, userId),
   });
   if (!user || !profile?.onboardingCompleted) return null;
-
-  const prefs = await getNotificationPrefs(userId);
-  if (!prefs.dailyPlanEnabled) {
-    return { skipped: true as const, reason: "prefs_disabled" };
-  }
 
   const weight = Number(profile.currentWeightKg || profile.startingWeightKg || 0);
   const height = Number(profile.heightCm || 0);
@@ -48,12 +65,17 @@ export async function generateAndPushDailyPlanForUser(userId: string) {
     targetDate: profile.targetDate,
     gender,
   });
-  const suggested = defaultSuggestedMeals(budget);
-  const summary = buildDailyPlanSummary({
-    displayName: user.displayName || "คุณ",
+
+  const meals = defaultSuggestedMeals(budget);
+  const workouts = defaultSuggestedWorkouts(activity);
+  const payload: SuggestedPlanPayload = { meals, workouts };
+  const displayName = user.displayName || "คุณ";
+  const summaryText = buildDailyPlanSummary({
+    displayName,
     tdee,
     calorieBudget: budget,
-    suggestedMeals: suggested,
+    meals,
+    workouts,
   });
 
   const planDate = bangkokDateString();
@@ -64,41 +86,103 @@ export async function generateAndPushDailyPlanForUser(userId: string) {
       planDate,
       tdee: String(tdee),
       calorieBudget: String(budget),
-      suggestedMeals: suggested,
+      suggestedMeals: payload,
       habitReminders: [{ time: "21:00", message: "จดน้ำหนักพรุ่งนี้เช้าด้วยนะ" }],
-      summaryText: summary,
+      summaryText,
     })
     .onConflictDoUpdate({
       target: [dailyPlans.userId, dailyPlans.planDate],
       set: {
         tdee: String(tdee),
         calorieBudget: String(budget),
-        suggestedMeals: suggested,
-        summaryText: summary,
+        suggestedMeals: payload,
+        habitReminders: [{ time: "21:00", message: "จดน้ำหนักพรุ่งนี้เช้าด้วยนะ" }],
+        summaryText,
       },
     });
 
-  try {
-    await pushMessage(user.lineUserId, [{ type: "text", text: summary }]);
-    await db.insert(notificationLogs).values({
-      userId,
-      type: "daily_plan",
-      payload: { planDate, calorieBudget: budget },
-      status: "sent",
-    });
-    await trackEvent("daily_plan_sent", { userId });
-  } catch (e) {
-    await db.insert(notificationLogs).values({
-      userId,
-      type: "daily_plan",
-      payload: { planDate, error: e instanceof Error ? e.message : "push failed" },
-      status: "failed",
-    });
-    throw e;
+  return { planDate, tdee, budget, displayName, payload, summaryText };
+}
+
+export async function pushDailyPlanToGroups(
+  userId: string,
+  plan: GeneratedDailyPlan,
+): Promise<{ groups: number; ok: boolean }> {
+  const groups = await listActiveGroupsForUser(userId);
+  if (groups.length === 0) {
+    return { groups: 0, ok: true };
   }
 
-  return { planDate, tdee, budget };
+  const db = getDb();
+  const flex = dailyPlanFlexMessage({
+    displayName: plan.displayName,
+    calorieBudget: plan.budget,
+    tdee: plan.tdee,
+    meals: plan.payload.meals,
+    workouts: plan.payload.workouts,
+    dashboardUrl: `${getAppBaseUrl()}/liff/dashboard`,
+  });
+
+  let ok = true;
+  for (const g of groups) {
+    try {
+      await pushMessage(g.lineGroupId, [flex]);
+      await db.insert(notificationLogs).values({
+        userId,
+        groupId: g.groupId,
+        type: "daily_plan",
+        payload: { planDate: plan.planDate, calorieBudget: plan.budget, channel: "group" },
+        status: "sent",
+      });
+    } catch (e) {
+      ok = false;
+      await db.insert(notificationLogs).values({
+        userId,
+        groupId: g.groupId,
+        type: "daily_plan",
+        payload: {
+          planDate: plan.planDate,
+          error: e instanceof Error ? e.message : "push failed",
+          channel: "group",
+        },
+        status: "failed",
+      });
+    }
+  }
+
+  if (ok) await trackEvent("daily_plan_sent", { userId });
+  return { groups: groups.length, ok };
 }
+
+/** Generate plan and push Flex to active groups (respects notification prefs). */
+export async function generateAndPushDailyPlanForUser(userId: string) {
+  const prefs = await getNotificationPrefs(userId);
+  if (!prefs.dailyPlanEnabled) {
+    return { skipped: true as const, reason: "prefs_disabled" };
+  }
+
+  const plan = await generateDailyPlanForUser(userId);
+  if (!plan) return null;
+
+  const push = await pushDailyPlanToGroups(userId, plan);
+  return { ...plan, ...push };
+}
+
+/** After onboarding: always write today's plan; push only if prefs allow. */
+export async function generateDailyPlanAfterOnboarding(userId: string) {
+  const plan = await generateDailyPlanForUser(userId);
+  if (!plan) return null;
+
+  const prefs = await getNotificationPrefs(userId);
+  if (!prefs.dailyPlanEnabled) {
+    return { ...plan, pushed: false as const, reason: "prefs_disabled" };
+  }
+
+  const push = await pushDailyPlanToGroups(userId, plan);
+  return { ...plan, pushed: true as const, ...push };
+}
+
+export { parseSuggestedPlan };
 
 export async function sumCaloriesToday(userId: string) {
   const db = getDb();
