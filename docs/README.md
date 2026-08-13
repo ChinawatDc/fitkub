@@ -31,5 +31,5 @@ Ops ร่วมทุกเวอร์ชัน: **[00-ops](./00-ops/)** — �
 |-----------|--------|
 | V0.1.0 code | shipped บน `release/0.1.0` — ค้าง human go-live evidence |
 | V0.1.x | Cute UI / พ.ศ. / Flex shipped (โค้ด) |
-| V0.2.0 | กำลังทำบน develop หลังตัด 0.1.0 |
-| V1.0.0 | ยังไม่เริ่ม |
+| V0.2.0 | โค้ดบน `release/0.2.0` — ค้าง human migrate/UAT |
+| V1.0.0 | กำลังทำหลังตัด 0.2.0 |

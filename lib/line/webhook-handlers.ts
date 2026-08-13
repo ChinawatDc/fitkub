@@ -4,6 +4,11 @@ import { getDb } from "@/lib/db/client";
 import { dailyPlans, foodLogs, lineGroups, userProfiles } from "@/lib/db/schema";
 import { processFoodImageJob } from "@/lib/food/process-image";
 import {
+  habitConfirmText,
+  parseHabitCommand,
+  upsertHabitLog,
+} from "@/lib/habits";
+import {
   downloadMessageContent,
   getGroupSummary,
   leaveGroup,
@@ -255,6 +260,23 @@ async function handleText(event: LineEvent) {
     return;
   }
 
+  const habitCmd = parseHabitCommand(text);
+  if (habitCmd) {
+    await upsertHabitLog({
+      userId: user.id,
+      habitType: habitCmd.habitType,
+      value: habitCmd.value,
+      note: habitCmd.note,
+    });
+    await replyMessage(replyToken, [
+      {
+        type: "text",
+        text: habitConfirmText(habitCmd.habitType, habitCmd.value, habitCmd.note),
+      },
+    ]);
+    return;
+  }
+
   if (text === "/สรุปวันนี้") {
     const calories = await sumCaloriesToday(user.id);
     const db = getDb();
@@ -287,7 +309,7 @@ async function handleText(event: LineEvent) {
     await replyMessage(replyToken, [
       {
         type: "text",
-        text: "คำสั่งที่ใช้ได้:\n/เมนู\n/ช่วยเหลือ\n/น้ำหนัก 65.5\n/สรุปวันนี้",
+        text: "คำสั่งที่ใช้ได้:\n/เมนู\n/ช่วยเหลือ\n/น้ำหนัก 65.5\n/น้ำ 8\n/นอน 7\n/ออกกำลัง 30\n/สรุปวันนี้",
       },
     ]);
   }

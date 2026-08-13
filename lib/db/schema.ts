@@ -72,6 +72,7 @@ export const userProfiles = pgTable("user_profiles", {
   usualSleepTime: time("usual_sleep_time"),
   notes: text("notes"),
   onboardingCompleted: boolean("onboarding_completed").default(false).notNull(),
+  habitPingEnabled: boolean("habit_ping_enabled").default(true).notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -145,13 +146,37 @@ export const notificationLogs = pgTable("notification_logs", {
   status: text("status").default("sent").notNull(),
 });
 
-export const habitLogs = pgTable("habit_logs", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  habitType: text("habit_type").notNull(),
-  value: numeric("value", { precision: 8, scale: 2 }),
-  loggedAt: date("logged_at").notNull().defaultNow(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+export const habitLogs = pgTable(
+  "habit_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    habitType: text("habit_type").notNull(),
+    value: numeric("value", { precision: 8, scale: 2 }),
+    note: text("note"),
+    loggedAt: date("logged_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("habit_logs_user_type_date_uidx").on(t.userId, t.habitType, t.loggedAt),
+    index("habit_logs_user_logged_idx").on(t.userId, t.loggedAt),
+  ],
+);
+
+export const weeklySummaries = pgTable(
+  "weekly_summaries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    weekStart: date("week_start").notNull(),
+    weekEnd: date("week_end").notNull(),
+    summaryText: text("summary_text").notNull(),
+    payload: jsonb("payload"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("weekly_summaries_user_week_uidx").on(t.userId, t.weekStart)],
+);

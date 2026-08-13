@@ -3,8 +3,10 @@ import { NextResponse } from "next/server";
 import { assertAdminFromRequest } from "@/lib/admin";
 import { getDb } from "@/lib/db/client";
 import { userProfiles } from "@/lib/db/schema";
+import { sendHabitEveningPings } from "@/lib/habits";
 import { expireUnverifiedGroups } from "@/lib/line/webhook-handlers";
 import { generateAndPushDailyPlanForUser } from "@/lib/nutrition/plans";
+import { runWeeklySummaries } from "@/lib/nutrition/weekly";
 
 export const runtime = "nodejs";
 
@@ -41,6 +43,16 @@ export async function POST(req: Request) {
       }
     }
     return NextResponse.json({ ok: true, job: body.job, count: results.length, results });
+  }
+
+  if (body.job === "habit-evening") {
+    const result = await sendHabitEveningPings();
+    return NextResponse.json({ ok: true, job: body.job, ...result });
+  }
+
+  if (body.job === "weekly-summary") {
+    const result = await runWeeklySummaries({ force: true, onlyIfSunday: false });
+    return NextResponse.json({ ok: true, job: body.job, ...result });
   }
 
   return NextResponse.json({ error: "Unknown job" }, { status: 400 });

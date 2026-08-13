@@ -5,8 +5,8 @@
       "schedule": "30 23 * * *"
     },
     {
-      "path": "/api/cron/verify-expiry",
-      "schedule": "0 0 * * *"
+      "path": "/api/cron/habit-evening",
+      "schedule": "0 13 * * *"
     }
   ]
 }

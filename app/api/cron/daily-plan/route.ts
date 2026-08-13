@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { assertCronAuthorized } from "@/lib/cron-auth";
 import { getDb } from "@/lib/db/client";
 import { userProfiles } from "@/lib/db/schema";
+import { expireUnverifiedGroups } from "@/lib/line/webhook-handlers";
 import { generateAndPushDailyPlanForUser } from "@/lib/nutrition/plans";
 
 export const runtime = "nodejs";
@@ -14,6 +15,8 @@ export async function GET(req: Request) {
     if (r instanceof Response) return r;
     throw r;
   }
+
+  const expiry = await expireUnverifiedGroups();
 
   const db = getDb();
   const profiles = await db.query.userProfiles.findMany({
@@ -34,7 +37,12 @@ export async function GET(req: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, count: results.length, results });
+  return NextResponse.json({
+    ok: true,
+    count: results.length,
+    results,
+    verifyExpiry: expiry,
+  });
 }
 
 export async function POST(req: Request) {

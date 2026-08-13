@@ -38,4 +38,12 @@
 | ยังไม่ได้ deploy จริง | Neon / R2 / LINE / Anthropic / Vercel env จากผู้ใช้ | human |
 
 ## Next after G1
-V0.2.0 — เสถียรจาก feedback จริง, ปรับ vision prompt จากที่ user แก้, habit evening ping, weekly summary, retry/queue ถ้า webhook timeout เป็นปัญหาจริง
+V0.2.0 — habit evening ping + weekly summary (คิว vision เลื่อน) — โค้ดบน `release/0.2.0`
+จากนั้น V1.0.0 ตาม docs/04
+
+## V0.2 code checklist
+- [x] Schema habit note + habit_ping_enabled + weekly_summaries
+- [x] Cron habit-evening (+ weekly อาทิตย์) — Hobby: 2 crons; verify-expiry รวมใน daily-plan
+- [x] คำสั่ง /น้ำ /นอน /ออกกำลัง
+- [x] LIFF โปรไฟล์ดู habit + ปิด/เปิด ping
+- [ ] Human: migrate Neon + promote uat/prod + tag v0.2.0

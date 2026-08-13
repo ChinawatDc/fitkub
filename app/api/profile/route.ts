@@ -35,6 +35,7 @@ export async function PUT(req: Request) {
       medicalConditions?: string[];
       dietaryPreferences?: string[];
       notes?: string;
+      habitPingEnabled?: boolean;
       complete?: boolean;
     };
 
@@ -67,6 +68,8 @@ export async function PUT(req: Request) {
       medicalConditions: body.medicalConditions ?? existing?.medicalConditions ?? null,
       dietaryPreferences: body.dietaryPreferences ?? existing?.dietaryPreferences ?? null,
       notes: body.notes ?? existing?.notes ?? null,
+      habitPingEnabled:
+        body.habitPingEnabled ?? existing?.habitPingEnabled ?? true,
       onboardingCompleted: body.complete ?? existing?.onboardingCompleted ?? false,
       updatedAt: new Date(),
     };

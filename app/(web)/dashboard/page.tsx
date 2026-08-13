@@ -103,7 +103,9 @@ export default function AdminDashboardPage() {
     void load().catch((e) => setLoadError(e instanceof Error ? e.message : "load failed"));
   }, [ready, load]);
 
-  async function runCron(job: "daily-plan" | "verify-expiry") {
+  async function runCron(
+    job: "daily-plan" | "verify-expiry" | "habit-evening" | "weekly-summary",
+  ) {
     setBusy(true);
     setCronMsg(null);
     try {
@@ -207,6 +209,20 @@ export default function AdminDashboardPage() {
             onClick={() => void runCron("verify-expiry")}
           >
             ยิง verify-expiry
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => void runCron("habit-evening")}
+          >
+            ยิง habit-evening
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => void runCron("weekly-summary")}
+          >
+            ยิง weekly-summary
           </Button>
         </div>
         {cronMsg && <p className="text-sm text-stone-700">{cronMsg}</p>}

@@ -35,6 +35,7 @@ export type ProfileData = {
   targetDate?: string | null;
   activityLevel?: string | null;
   onboardingCompleted?: boolean | null;
+  habitPingEnabled?: boolean | null;
 };
 
 export function useDashboardSummary() {
