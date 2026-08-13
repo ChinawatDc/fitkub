@@ -61,5 +61,12 @@
     "when": 1755077000000,
     "tag": "0008_indexes",
     "breakpoints": true
+  },
+  {
+    "idx": 9,
+    "version": "7",
+    "when": 1755078000000,
+    "tag": "0009_payment_slips",
+    "breakpoints": true
   }
 ]

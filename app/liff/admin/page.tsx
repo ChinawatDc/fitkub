@@ -54,13 +54,31 @@ type FoodItem = {
   displayName: string | null;
 };
 
-type TabId = "overview" | "groups" | "users" | "food" | "tools";
+type SlipItem = {
+  id: string;
+  groupId: string;
+  groupName: string | null;
+  lineGroupId: string;
+  groupPlan: string;
+  userId: string;
+  displayName: string | null;
+  lineUserId: string;
+  requestedPlan: string;
+  status: string;
+  adminNote: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  imageUrl: string | null;
+};
+
+type TabId = "overview" | "groups" | "users" | "food" | "slips" | "tools";
 
 const NAV: { id: TabId; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "groups", label: "Groups" },
   { id: "users", label: "Users" },
   { id: "food", label: "Food" },
+  { id: "slips", label: "Slips" },
   { id: "tools", label: "Tools" },
 ];
 
@@ -79,6 +97,7 @@ export default function LiffAdminPage() {
   const [groups, setGroups] = useState<GroupItem[]>([]);
   const [users, setUsers] = useState<UserItem[]>([]);
   const [foods, setFoods] = useState<FoodItem[]>([]);
+  const [slips, setSlips] = useState<SlipItem[]>([]);
   const [cronMsg, setCronMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [userQ, setUserQ] = useState("");
@@ -119,20 +138,23 @@ export default function LiffAdminPage() {
           const qs = p.toString();
           return qs ? `/api/admin/food-logs?${qs}` : "/api/admin/food-logs";
         })();
-        const [g, u, f] = await Promise.all([
+        const [g, u, f, s] = await Promise.all([
           fetchAuthed("/api/admin/groups", {}, authHeaders, reLogin),
           fetchAuthed(userUrl, {}, authHeaders, reLogin),
           fetchAuthed(foodUrl, {}, authHeaders, reLogin),
+          fetchAuthed("/api/admin/payment-slips?status=pending", {}, authHeaders, reLogin),
         ]);
-        if (!g || !u || !f) return;
+        if (!g || !u || !f || !s) return;
         const oData = await o.json();
         const gData = await g.json();
         const uData = await u.json();
         const fData = await f.json();
+        const sData = await s.json();
         setOverview(oData);
         setGroups(gData.items || []);
         setUsers(uData.items || []);
         setFoods(fData.items || []);
+        setSlips(sData.items || []);
       } finally {
         setLoading(false);
       }
@@ -240,6 +262,37 @@ export default function LiffAdminPage() {
       await load();
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "update failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reviewSlip(slipId: string, action: "approve" | "reject") {
+    let adminNote: string | undefined;
+    if (action === "reject") {
+      const note = window.prompt("เหตุผลที่ปฏิเสธ");
+      if (!note?.trim()) return;
+      adminNote = note.trim();
+    }
+    setBusy(true);
+    try {
+      const res = await fetchAuthed(
+        "/api/admin/payment-slips",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: JSON.stringify({ slipId, action, adminNote }),
+        },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "review failed");
+      setCronMsg(action === "approve" ? "อนุมัติสลิปแล้ว" : "ปฏิเสธสลิปแล้ว");
+      await load();
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "review failed");
     } finally {
       setBusy(false);
     }
@@ -463,6 +516,66 @@ export default function LiffAdminPage() {
                 {overview?.planDate ? isoToThaiDisplay(overview.planDate) : "—"}
               </p>
             </section>
+          ) : null}
+
+          {tab === "slips" ? (
+            <Card className="flex flex-col gap-3 border-stone-200 bg-white">
+              <CardTitle>สลิปรอตรวจ ({slips.length})</CardTitle>
+              <CardDescription>อนุมัติแล้วจะตั้งแผนกลุ่มตามที่ขอ (+30 วัน)</CardDescription>
+              {cronMsg ? <Alert variant="info">{cronMsg}</Alert> : null}
+              <ul className="flex flex-col gap-4">
+                {slips.map((s) => (
+                  <li
+                    key={s.id}
+                    className="flex flex-col gap-3 rounded-2xl border border-stone-200 p-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex flex-col gap-0.5 text-sm">
+                        <span className="font-medium">
+                          {s.groupName || s.lineGroupId} → {s.requestedPlan.toUpperCase()}
+                        </span>
+                        <span className="text-xs text-stone-500">
+                          จาก {s.displayName || s.lineUserId} · แผนปัจจุบัน {s.groupPlan}
+                          {s.createdAt ? ` · ${isoToThaiDisplay(s.createdAt)}` : ""}
+                        </span>
+                      </div>
+                      <Badge variant="estimate">{s.status}</Badge>
+                    </div>
+                    {s.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={s.imageUrl}
+                        alt="สลิปโอน"
+                        className="max-h-64 w-full rounded-xl object-contain bg-stone-50"
+                      />
+                    ) : (
+                      <p className="text-xs text-stone-500">ไม่มีรูป / โหลดไม่สำเร็จ</p>
+                    )}
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="text-sm font-medium text-emerald-800 underline"
+                        onClick={() => void reviewSlip(s.id, "approve")}
+                      >
+                        อนุมัติและเปิดแผน
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="text-sm font-medium text-red-700 underline"
+                        onClick={() => void reviewSlip(s.id, "reject")}
+                      >
+                        ปฏิเสธ
+                      </button>
+                    </div>
+                  </li>
+                ))}
+                {slips.length === 0 ? (
+                  <p className="text-sm text-stone-500">ไม่มีสลิปรอตรวจ</p>
+                ) : null}
+              </ul>
+            </Card>
           ) : null}
 
           {tab === "tools" ? (

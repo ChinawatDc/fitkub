@@ -186,6 +186,17 @@ export default function LiffProfilePage() {
         </section>
       ) : null}
 
+      <Card className="flex flex-col gap-2 p-4">
+        <p className="text-sm font-semibold text-emerald-950">สมาชิกภาพ</p>
+        <CardDescription>โอนมือแล้วอัปโหลดสลิป — แอดมินเปิดแผนให้</CardDescription>
+        <Link
+          href="/liff/billing"
+          className="inline-flex w-full items-center justify-center rounded-2xl border border-emerald-800/20 bg-white px-4 py-3 text-sm font-medium text-emerald-950"
+        >
+          อัปเกรดแผน / ส่งสลิป
+        </Link>
+      </Card>
+
       {completed ? (
         <section className="flex flex-col gap-3">
           <div>

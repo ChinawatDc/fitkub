@@ -279,3 +279,29 @@ export const userImageIntents = pgTable("user_image_intents", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const paymentSlips = pgTable(
+  "payment_slips",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => lineGroups.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    requestedPlan: text("requested_plan").notNull(),
+    imageR2Key: text("image_r2_key").notNull(),
+    status: text("status").notNull().default("pending"),
+    adminNote: text("admin_note"),
+    reviewedByUserId: uuid("reviewed_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("payment_slips_status_created_idx").on(t.status, t.createdAt),
+    index("payment_slips_group_created_idx").on(t.groupId, t.createdAt),
+  ],
+);

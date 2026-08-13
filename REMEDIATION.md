@@ -3,9 +3,11 @@
 > สำหรับ **Cursor / coding agent**: อ่านไฟล์นี้ไฟล์เดียวแล้วทำทีละขั้น P0 → P1 → P2  
 > อ่านคู่กับ `goal.md` / `flow.md` / `AGENTS.md` / `docs/FitKub-spec.md` ตามปกติ แต่**งานแก้ทั้งหมดอยู่ในไฟล์นี้** — ไม่แยกแผนย่อย  
 > จบรอบ: ติ๊ก checkbox ด้านล่าง + อัปเดต Evidence ในตารางท้ายไฟล์นี้ (+ `goal.md` ถ้าเกี่ยวกับ go-live)  
-> Audit นี้รีเฟรชจาก `main` (HEAD ~ `10ff60f`, สิงหาคม 2026)
+> Audit รีเฟรชล่าสุด: `main` @ `ca7a0ef` (2026-08-14)
 
-**สถานะ:** โค้ด G1 + V0.2/V1 อยู่ใน repo แล้ว — ค้าง human deploy + e2e (`goal.md` Blocked)  
+**สถานะโค้ด:** **P0 + P1 + P2 ปิดแล้วใน repo** — ไม่มีงาน agent บล็อก go-live  
+**ค้างจริงตอนนี้:** human deploy + migrate Neon (`0007`/`0008`) + e2e ตาม `docs/DEPLOY.md` + Evidence 2 สัปดาห์ใน `goal.md`  
+**P3:** ทำทีหลังเมื่อมีสัญญาณ prod (อย่าเริ่มก่อน)  
 **เป้าหมายผลิตภัณฑ์:** คู่รัก 2 คน ใช้จริงผ่าน LINE Group + LIFF; G1 > ฟีเจอร์ V0.2/V1  
 **Privacy ที่ถูกต้องในโค้ดปัจจุบัน:** แผนเช้า + ผลวิเคราะห์รูปละเอียด → **1:1**; กลุ่ม → ack สั้น / CTA
 
@@ -53,58 +55,45 @@ flowchart TB
 
 ---
 
-## A. ภาพระบบ (สรุปจากโค้ดปัจจุบัน)
+## A. ภาพระบบ (สรุปจากโค้ดปัจจุบัน — หลัง remediation)
 
 | Flow | สถานะในโค้ด | หมายเหตุ |
 |------|-------------|----------|
-| F1 join/verify + expiry leave | มี | `webhook-handlers` + cron daily-plan รวม expire; webhook ยัง `after(expire)` ทุก POST |
-| F2 รูปอาหาร | มี แต่เป็น **DM** | กลุ่มตอบชี้ไป 1:1; vision ใน `after()` |
-| F3 onboarding | มี | LIFF ยาว (~600 บรรทัด) |
-| F4 daily plan cron | มี → **1:1 Flex** | `generateAndPushDailyPlanForUser`; LLM ถ้า plan gate เปิด (free = trial 7 วัน) |
-| F5 คำสั่งข้อความ | มีใน DM | `/แผน` `/น้ำหนัก` `/สรุปวันนี้` + habit cmds (V0.2) |
+| F1 join/verify + expiry leave | มี | membership/limit ก่อน `active`; expire ผ่าน cron (webhook ไม่ expire ทุก POST) |
+| F2 รูปอาหาร | มี — **DM** | `line_message_id` unique; vision ใน `after()`; เพดานขนาดดาวน์โหลด |
+| F3 onboarding | มี | ย่อแล้ว (รายละเอียดไปโปรไฟล์) |
+| F4 daily plan cron | มี → **1:1 Flex** | skip regenerate/push ถ้ามีแล้ว; concurrency 3; `maxDuration` |
+| F5 คำสั่งข้อความ | มีใน DM | `/แผน` reply เร็ว + `after()` ใน `lib/line/text-commands.ts` |
 | F6 LIFF dashboard | มี | food / plans / exercise / weight / profile |
 
-**เกิน G1 ที่อยู่ในโค้ดแล้ว (อย่าลบก้อน — ซ่อน/flag ก่อน):** habits + evening cron, weekly summary, Stripe/billing LIFF, monthly PDF, admin LIFF, dark mode (`theme-provider`), multi-tenant plan gates (`lib/tenant.ts`), Sentry bridge, exercise vision
-
-**Docs ขัดโค้ด:** `flow.md` F2/F4 ยังบอกวิเคราะห์รูปในกลุ่ม + Flex แผนในกลุ่ม; `lib/nutrition/tdee.ts` ข้อความแผนยังบอกส่งรูปในกลุ่ม; `docs/05-test-uat/qa-test.md` คาด Flex จากกลุ่ม; `docs/02-…/webhook-timeout-notes.md` ยังพูด push Flex กลับกลุ่ม
+**เกิน G1 ที่ยังอยู่ในโค้ด (ซ่อนจาก UX คู่แล้ว / อย่าลบก้อน):** habits + evening cron, weekly cron แยก, Stripe/billing routes, monthly PDF route, admin LIFF (`users.is_admin`), ThemeProvider (ไม่มี toggle ใน nav คู่), tenant plan gates, Sentry bridge, exercise vision
 
 ---
 
-## B. จุดอ่อน (เรียงความรุนแรง)
+## B. จุดอ่อนที่เหลือ (หลังปิด P0–P2)
 
-1. **Security:** hardcode admin LINE id; cron รับ `?secret=`  
-2. **Correctness:** verify ตั้ง `active` ก่อนเช็คลิมิตสมาชิก; ไม่มี idempotency รูป LINE  
-3. **Reliability/perf:** cron regenerate + LLM ทีละ user; `/แผน` อาจรอ LLM เมื่อยังไม่มีแผน; รูปไม่มีเพดานขนาดก่อน base64  
-4. **Privacy UX bug risk:** DM push ล้มเหลวแล้วยังอาจสื่อว่าส่งแชทส่วนตัวแล้ว (กลุ่ม path เก่า / ข้อความทdee)  
-5. **DX:** docs เก่า, dual flags, god files, Zod แทบไม่มีบน mutate API
+1. **Human ops (บล็อก G1 จริง):** ยังไม่ deploy / migrate / e2e กลุ่มทดสอบ — ดู `goal.md` Blocked  
+2. **P3 เท่านั้น:** in-memory rate limit, ไม่มี durable queue, Stripe/plan ยังสองชั้นใน schema — อย่าทำก่อนมีสัญญาณ  
+3. **ความเสี่ยงเล็กที่รับได้ตอนคู่ 2 คน:** Neon HTTP ไม่มี tx จริง (verify เป็นลำดับขั้นตอน); รูปมี max bytes แต่ยังไม่ resize library  
+
+**ไม่มี P0/P1 security-correctness ค้างในโค้ดที่สแกนรอบนี้**
 
 ---
 
-## C. เพิ่ม / ตัด / เยอะเกิน / ซ้ำเกิน
+## C. ตอนนี้ต้องแก้โค้ดไหม?
 
-### 1. ควรเพิ่ม (จำเป็น go-live / กันพัง)
-- Admin fail-closed + cron header-only  
-- Verify atomic + food/exercise message idempotency  
-- Image size bound + webhook/cron `maxDuration`  
-- Cron skip/reuse plan วันนี้เมื่อไม่จำเป็น regenerate  
-- `/แผน` ไม่บล็อก webhook ด้วย LLM  
+| คำถาม | คำตอบ |
+|--------|--------|
+| ต้องแก้ P0/P1/P2 ต่อไหม? | **ไม่** — checkbox ปิดครบใน commit `ca7a0ef` |
+| ต้องทำอะไรต่อ? | **Human:** ตั้ง env → `db:push`/migrate รวม `0007`/`0008` → `vercel --prod` → ตั้ง admin (`users.is_admin`) → e2e `docs/DEPLOY.md` §5 → ใช้จริง 2 สัปดาห์ |
+| Agent ควรทำอะไร? | อย่าเปิด P3 / ฟีเจอร์ใหม่; ช่วย deploy checklist หรือแก้บั๊กจาก e2e เมื่อมีหลักฐาน |
 
-### 2. ควรตัดหรือซ่อนจาก UX คู่
-- ลิงก์ billing / monthly PDF จาก profile (เก็บ route ไว้ให้ admin/อนาคต)  
-- Dark mode toggle ถ้าไม่จำเป็นต่อคู่  
-- Habit evening / weekly ซ่อนจากเมนูคำสั่งช่วยเหลือถ้ายังไม่เปิด V0.2 ให้คู่ (หรือปล่อยคำสั่งไว้แต่ไม่โฆษณา)  
-- `/dashboard` → admin redirect  
-
-### 3. เยอะเกิน
-- Onboarding ยาว; landing / design assets; admin surface ในทางผู้ใช้; branches release/* จำนวนมาก; docs หลาย wave  
-
-### 4. ทำซ้ำเกิน
-- `habit_ping_enabled` ใน `user_profiles` + `notification_preferences`  
-- dual OpenAI/Anthropic ใน `food-vision` / `exercise-vision` / `daily-menu`  
-- verify-expiry: cron daily-plan + webhook `after` + `/api/cron/verify-expiry`  
-- weekly: ฝังใน habit-evening + `/api/cron/weekly-summary`  
-- alias ตาย `pushDailyPlanToGroups`  
-- LIFF hooks ยิง API แยกหลายรอบ  
+### ค้าง human (ไม่ใช่โค้ด remediation)
+- [ ] Neon + migrate/`db:push` (รวม idempotency + indexes)  
+- [ ] R2 private + LINE + Vision key + `CRON_SECRET` บน Vercel  
+- [ ] Promote admin คนแรกผ่าน LIFF admin / DB (`is_admin`)  
+- [ ] Smoke cron daily-plan ด้วย Bearer  
+- [ ] E2E กลุ่มทดสอบ + Evidence ใน `goal.md`  
 
 ---
 
@@ -222,93 +211,39 @@ flowchart TB
 
 ---
 
-## D. Performance สแกน (P0/P1/P2)
+## D / E. สแกนเดิม (ปิดแล้ว — เก็บเป็นประวัติ)
 
-| ระดับ | ปัญหา | ไฟล์ | วิธีแก้สั้น |
-|-------|--------|------|-------------|
-| **P0** | `/แผน` → `getOrCreateTodayPlanForUser` → อาจ `generateDailyMenuWithLlm` บน sync webhook | `webhook-handlers.ts`, `plans.ts`, `daily-menu.ts` | reply เร็ว + `after()` / template ก่อน |
-| **P0** | Cron `for` ทีละ user + regenerate LLM ทุกครั้งผ่าน `generateDailyPlanForUser` | `daily-plan/route.ts`, `plans.ts` | skip ถ้ามีแผน; concurrency; `maxDuration` |
-| **P0** | รูปเต็ม → Buffer → base64 ใน memory ไม่มีเพดาน | `client.ts` download, `food-vision.ts`, `exercise-vision.ts` | max bytes + compress |
-| **P0** | Sunday: habit + weekly ใน invocation เดียว | `habit-evening/route.ts` | แยกงบ / early return weekly ถ้าใกล้ timeout |
-| **P1** | `expireUnverifiedGroups` ทุก webhook POST | `webhook/route.ts` | พึ่ง cron / throttle |
-| **P1** | N+1: plans list sum ต่อวัน; habit prefs ต่อ user | `plans/route.ts`, `habits.ts`, `weekly.ts` | aggregate / join |
-| **P1** | Food list กระจาย `...r` รวม `ai_raw_response` + presign ทุกแถว | `food-logs/route.ts` | omit raw; lazy image |
-| **P1** | Presign อาหาร 7 วัน | `food/process-image.ts` | TTL สั้นกว่า |
-| **P2** | R2 client ใหม่ทุกเรียก | `r2/client.ts` | singleton |
-| **P2** | LIFF hooks waterfall หลาย endpoint | `use-dashboard-data.ts` | รวม bootstrap |
-| **P2** | in-memory rate limit ต่อ instance | `rate-limit.ts` | P3 Redis เมื่อจำเป็น |
-| **P2** | events ทีละตัวใน webhook | `webhook-handlers.ts` | P3 parallel ระวัง |
+รายการ P0–P2 ในตารางด้านบนถือว่า**แก้ในโค้ดแล้ว** (ดู Evidence)
+อย่าเปิด ticket ซ้ำจากหัวข้อสแกนเก่าก่อน remediation
+
+**เหลือเฉพาะ P3** (ตารางด้านบน) + human deploy
 
 ---
 
-## E. คุณภาพการเขียนโค้ดสแกน (P0/P1/P2)
-
-| ระดับ | ปัญหา | ไฟล์ | วิธีแก้สั้น |
-|-------|--------|------|-------------|
-| **P0** | Hardcode admin LINE id | `lib/admin.ts` | fail-closed บน env |
-| **P0** | Cron `?secret=` ใน URL (leak ใน logs) | `lib/cron-auth.ts` | header only |
-| **P0** | Verify: active ก่อน `assertCanAddMember` | `groups/verify/route.ts` | reorder / transaction |
-| **P0** | ไม่มี unique LINE message id → retry ซ้ำ vision | `webhook-handlers.ts`, schema | idempotency key |
-| **P1** | Mutate API ไม่มี Zod (มีแค่ cast) | `app/api/profile`, food, weight, habit | Zod + 400 |
-| **P1** | catch กลืนเป็น 401 | `groups/verify`, `profile` GET | แยก auth vs server error |
-| **P1** | empty catch บน expire ใน webhook | `webhook/route.ts` | log + Sentry |
-| **P1** | leave แล้ว reject แม้ leave fail | `expireUnverifiedGroups` | retry / สถานะค้าง |
-| **P2** | Dual source: habit ping flags; plan on group vs Stripe | schema, prefs, `stripe.ts`, `tenant.ts` | แหล่งเดียว |
-| **P2** | Dead alias `pushDailyPlanToGroups` | `plans.ts` | ลบ |
-| **P2** | God files 500–650 บรรทัด | webhook-handlers, flex-messages, onboarding, admin | แยกโมดูล |
-| **P2** | `hhmmFromTime` คัดลอกหลายที่ | plans, habits, profile | helper ร่วม |
-
----
-
-## สรุปจุดอ่อนจากสแกน (อ้างอิงสั้น)
-
-### Security / correctness
-- `lib/admin.ts` — ~~`DEFAULT_ADMIN_IDS`~~ → `users.is_admin`  
-- `lib/cron-auth.ts` — ~~`?secret=`~~ → header only  
-- `app/api/groups/verify/route.ts` — membership/limit ก่อน active  
-- idempotency รูป → `line_message_id` unique 
-
-### Performance
-- `/แผน` + cron รอ/ยิง LLM; free trial เปิด `aiMenu`  
-- รูปเต็ม + base64 ใน `after()` ไม่มีเพดาน  
-- expire ทุก webhook; N+1 ใน habit/weekly/plans  
-- food list คืน `ai_raw_response`; presign TTL 7 วัน  
-- rate limit in-memory บน serverless  
-
-### คุณภาพ / ซ้ำเกิน
-- `habit_ping_enabled` สองที่; Stripe/`line_groups.plan` สองชั้น  
-- dual OpenAI/Anthropic คัดลอก 3 ไฟล์ AI  
-- verify-expiry / weekly หลาย entrypoint  
-- god files + API mutate ไม่มี Zod + catch → 401  
-
-### เยอะเกินสำหรับคู่ 2 คน (ซ่อนก่อน อย่าลบก้อน)
-- Stripe / billing LIFF, monthly PDF, dark mode, habits/weekly UX, admin redirect จาก `/dashboard`, landing ใหญ่  
-
----
-
-## Evidence รอบงาน (กรอกหลังทำ)
+## Evidence รอบงาน
 
 | รอบ | วันที่ | PR / commit | ปิด ID | โน้ต |
 |-----|--------|-------------|--------|------|
-| 1 | 2026-08-14 | local (pre-push) | P0-A1–A4, P0-B1–B4, P1-*, P2-1–12 | Admin=`users.is_admin`; migrations 0007+0008; P3 คง later |
+| 1 | 2026-08-14 | `ca7a0ef` | P0-A1–A4, P0-B1–B4, P1-*, P2-1–12 | Admin=`users.is_admin`; migrations 0007+0008 |
+| 2 | 2026-08-14 | refresh audit | — | ยืนยันบน `main`: ไม่มี P0/P1 ค้าง; บล็อก = human deploy/e2e |
 
 ---
 
 ## อ้างอิง path ที่เกี่ยวข้อง (ไม่อ่านเป็นแผนแยก)
 
-- `goal.md` — G1 checklist / Evidence go-live  
-- `flow.md` — flows (ต้อง sync ใน P1-A1)  
-- `docs/DEPLOY.md` — deploy + e2e มนุษย์  
-- `docs/02-v0.1.x-stabilize/group-vs-dm-privacy.md` — โมเดล 1:1  
-- `docs/02-v0.1.x-stabilize/webhook-timeout-notes.md` — `after()` (ต้อง sync)  
-- `docs/00-ops/human-release-gates.md` — ประตู human  
+- `goal.md` — G1 checklist / Evidence go-live
+- `flow.md` — flows (synced 1:1)
+- `docs/DEPLOY.md` — deploy + e2e มนุษย์
+- `docs/02-v0.1.x-stabilize/group-vs-dm-privacy.md` — โมเดล 1:1
+- `docs/02-v0.1.x-stabilize/webhook-timeout-notes.md` — `after()`
+- `docs/00-ops/human-release-gates.md` — ประตู human
 
 ---
 
 ## สิ่งที่ห้ามทำตอนนี้
 
-- อย่าเริ่มฟีเจอร์ V0.2/V1 ใหม่หรือ “polish UI” ก่อนปิด P0  
-- อย่าลบ schema habits/Stripe/PDF ทั้งก้อน  
-- อย่าเปลี่ยนไป Prisma / แยก backend / native app  
-- อย่าแยกแผนเป็นหลายไฟล์ หรือแปะลิงก์กระจายใน `AGENTS.md` / `goal.md` / docs index แค่เพื่อ remediation  
-- อย่าเปิด queue infra จนกว่ามีหลักฐาน `after()` พังใน production  
+- อย่าเปิด P3 / ฟีเจอร์ V0.2–V1 ใหม่ก่อน e2e ผ่าน
+- อย่าลบ schema habits/Stripe/PDF ทั้งก้อน
+- อย่าเปลี่ยนไป Prisma / แยก backend / native app
+- อย่าแยกแผนเป็นหลายไฟล์ หรือแปะลิงก์กระจายใน `AGENTS.md` / `goal.md` / docs index
+- อย่าเปิด queue infra จนกว่ามีหลักฐาน `after()` พังใน production

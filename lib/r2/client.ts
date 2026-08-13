@@ -69,3 +69,7 @@ export function foodImageKey(userId: string, foodLogId: string, ext = "jpg") {
 export function exerciseImageKey(userId: string, exerciseLogId: string, ext = "jpg") {
   return `exercise/${userId}/${exerciseLogId}.${ext}`;
 }
+
+export function paymentSlipKey(groupId: string, slipId: string, ext = "jpg") {
+  return `payment-slips/${groupId}/${slipId}.${ext}`;
+}

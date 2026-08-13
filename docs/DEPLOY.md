@@ -30,7 +30,8 @@ vercel link
 vercel --prod
 ```
 - [ ] ตั้ง `NEXT_PUBLIC_APP_URL=https://fitkub.vercel.app`
-- [ ] ตั้ง `NEXT_PUBLIC_BILLING_PROMPTPAY` / `NEXT_PUBLIC_BILLING_BANK_TEXT` / `NEXT_PUBLIC_BILLING_CONTACT_LINE` สำหรับหน้า `/liff/billing` (โอนมือ + ทักแอดมิน; แผน free/go/plus/pro ตั้งใน Admin)
+- [ ] ตั้ง `NEXT_PUBLIC_BILLING_PROMPTPAY` / `NEXT_PUBLIC_BILLING_BANK_TEXT` / `NEXT_PUBLIC_BILLING_CONTACT_LINE` สำหรับ `/liff/billing` (โอนมือ + อัปโหลดสลิป; Admin แท็บ Slips อนุมัติแผน)
+- [ ] รัน migrate รวม `0009_payment_slips`
 - [ ] ตั้ง `CRON_SECRET` (Vercel Cron ส่ง `Authorization: Bearer <CRON_SECRET>`)
 - [ ] หลังใส่ env แล้ว **Redeploy**
 - [ ] เปิด `https://fitkub.vercel.app/api/health` — `ok: true` และ checks เป็น true ก่อนเทสบอท
