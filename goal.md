@@ -12,8 +12,8 @@
 - [x] คำสั่งข้อความ: `/น้ำหนัก <kg>`, `/สรุปวันนี้`
 - [x] LIFF onboarding: โปรไฟล์ + เป้าแคลพรีเซ็ต + แบบกิน/IF + ออกกำลัง → `onboarding_completed`
 - [x] TDEE (Mifflin-St Jeor) + calorie budget (preset %) + plan engine (มื้อ/ออกกำลังจาก prefs)
-- [x] Cron เช้า: push แผน **1:1** เป็น Flex (มี `CRON_SECRET`) — หลัง onboard สร้างแผนวันนี้ทันที; ผลรูปอาหารกลับ**กลุ่ม** (ไทย + รูปใน card); `/แผน` on-demand
-- [x] Dashboard พื้นฐาน: กราฟน้ำหนัก, food log ย้อนหลัง, แก้ไขค่า AI
+- [x] Cron เช้า: push แผน **1:1** เป็น Flex (มี `CRON_SECRET`) — หลัง onboard สร้างแผนวันนี้ทันที; ผลรูปละเอียดไป **1:1**; กลุ่มได้ ack สั้น; `/แผน` on-demand
+- [x] Dashboard พื้นฐาน: กราฟน้ำหนัก, food log ย้อนหลัง, แก้ไขค่า AI + แท็บแผนย้อนหลัง
 - [x] Security checklist จาก spec §9 ผ่านขั้นต่ำในโค้ด (signature, cron secret, R2 private, verify expiry)
 - [ ] ใช้จริง 2 คน ≥ 2 สัปดาห์โดยไม่ต้อง manual fix (Evidence ด้านล่าง) — **ทำหลัง deploy + e2e ตาม docs/DEPLOY.md**
 
@@ -24,6 +24,7 @@
 | Cute UI + พ.ศ. + Flex chat | V0.1.x polish (docs/02) | 2026-08-13 |
 | TDEE presets + IF/lifestyle + Mali | docs/02-v0.1.x-stabilize/tdee-presets-lifestyle.md | 2026-08-13 |
 | UAT polish: landing/today/PDF/soft-delete/LLM/dark/Stripe | docs/05-test-uat | 2026-08-13 |
+| Plans tab + group/DM privacy ship | docs/02-v0.1.x-stabilize/group-vs-dm-privacy.md | 2026-08-13 |
 | Deploy production URL | _(ใส่หลัง vercel --prod)_ | |
 | E2E กลุ่มทดสอบ | _(ติ๊กใน docs/DEPLOY.md + docs/05-test-uat)_ | |
 | Go-live กลุ่มคู่ | | |

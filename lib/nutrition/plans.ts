@@ -254,9 +254,9 @@ export async function generateDailyPlanAfterOnboarding(userId: string) {
 
 export { parseSuggestedPlan };
 
-export async function sumCaloriesToday(userId: string) {
+export async function sumCaloriesForDate(userId: string, isoDate: string) {
   const db = getDb();
-  const start = new Date(`${bangkokDateString()}T00:00:00+07:00`);
+  const start = new Date(`${isoDate}T00:00:00+07:00`);
   const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
   const rows = await db
     .select({
@@ -272,6 +272,10 @@ export async function sumCaloriesToday(userId: string) {
       ),
     );
   return Number(rows[0]?.total || 0);
+}
+
+export async function sumCaloriesToday(userId: string) {
+  return sumCaloriesForDate(userId, bangkokDateString());
 }
 
 export async function upsertWeight(userId: string, weightKg: number) {

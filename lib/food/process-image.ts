@@ -11,6 +11,7 @@ const PRESIGN_TTL_SEC = 604800; // 7 days for LINE Flex hero fetch
 export async function processFoodImageJob(input: {
   foodLogId: string;
   lineGroupId: string;
+  lineUserId: string;
   imageBytes: Buffer;
   contentType?: string;
 }) {
@@ -44,6 +45,8 @@ export async function processFoodImageJob(input: {
           ? "image/gif"
           : "image/jpeg";
 
+  const editUrl = `${getAppBaseUrl()}/liff/food/${log.id}/edit`;
+
   try {
     const { parsed, raw } = await analyzeFoodImage(input.imageBytes, mediaType);
     await db
@@ -59,21 +62,37 @@ export async function processFoodImageJob(input: {
       })
       .where(eq(foodLogs.id, log.id));
 
-    const editUrl = `${getAppBaseUrl()}/liff/food/${log.id}/edit`;
+    const flex = foodAnalysisFlexMessage({
+      foodName: parsed.food_name,
+      mealType: parsed.meal_type_guess,
+      calories: parsed.estimated_calories,
+      proteinG: parsed.protein_g,
+      carbsG: parsed.carbs_g,
+      fatG: parsed.fat_g,
+      confidence: parsed.confidence,
+      notes: parsed.notes,
+      editUrl,
+      imageUrl,
+    });
+
+    // Full result → 1:1 owner; short ack → group
+    try {
+      await pushMessage(input.lineUserId, [flex]);
+    } catch (e) {
+      console.error("food dm push failed", e instanceof Error ? e.message : e);
+    }
+
     await pushMessage(input.lineGroupId, [
-      foodAnalysisFlexMessage({
-        foodName: parsed.food_name,
-        mealType: parsed.meal_type_guess,
-        calories: parsed.estimated_calories,
-        proteinG: parsed.protein_g,
-        carbsG: parsed.carbs_g,
-        fatG: parsed.fat_g,
-        confidence: parsed.confidence,
-        notes: parsed.notes,
-        editUrl,
-        imageUrl,
-      }),
+      {
+        type: "text",
+        text: [
+          `บันทึกมื้อแล้ว (~${Math.round(parsed.estimated_calories)} kcal โดยประมาณ)`,
+          "รายละเอียดส่งในแชทส่วนตัวกับบอทแล้ว",
+          `แก้ค่า: ${editUrl}`,
+        ].join("\n"),
+      },
     ]);
+
     await db.insert(notificationLogs).values({
       userId: log.userId,
       groupId: log.groupId,
@@ -81,7 +100,7 @@ export async function processFoodImageJob(input: {
       payload: {
         foodLogId: log.id,
         calories: parsed.estimated_calories,
-        channel: "group",
+        channel: "line_1to1",
       },
       status: "sent",
     });
@@ -93,6 +112,16 @@ export async function processFoodImageJob(input: {
         text: `วิเคราะห์รูปไม่สำเร็จ: ${msg}\nลองส่งรูปใหม่หรือแก้ด้วยมือทีหลังได้`,
       },
     ]);
+    try {
+      await pushMessage(input.lineUserId, [
+        {
+          type: "text",
+          text: `วิเคราะห์รูปไม่สำเร็จ: ${msg}`,
+        },
+      ]);
+    } catch {
+      /* ignore */
+    }
     await db.insert(notificationLogs).values({
       userId: log.userId,
       groupId: log.groupId,

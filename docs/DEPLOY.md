@@ -17,7 +17,8 @@
 - [ ] สร้าง LINE Login channel + LIFF app (ขนาด Full) endpoint: `https://<app>/liff/dashboard`
 - [ ] ตั้ง `LIFF_ID` + `NEXT_PUBLIC_LIFF_ID` ให้ตรงกัน
 - [ ] ใส่ `LINE_LOGIN_CHANNEL_ID` = Channel ID ของ LINE Login
-- [ ] อนุญาต path: `/liff/verify`, `/liff/onboarding`, `/liff/dashboard`, `/liff/food`, `/liff/weight`, `/liff/profile`, `/liff/food/*/edit`, **`/liff/admin`**, `/liff/report/monthly`, `/liff/billing`, `/liff/report/monthly`, `/liff/billing`
+- [ ] อนุญาต path: `/liff/verify`, `/liff/onboarding`, `/liff/dashboard`, `/liff/plans`, `/liff/plans/*`, `/liff/food`, `/liff/weight`, `/liff/profile`, `/liff/food/*/edit`, **`/liff/admin`**, `/liff/report/monthly`, `/liff/billing`
+- [ ] ตั้ง `LINE_OA_ADD_FRIEND_URL` (เช่น `https://line.me/R/ti/p/@xxxx`) สำหรับปุ่มเพิ่มเพื่อนเมื่อมีสมาชิกใหม่ — ดู [group-vs-dm-privacy](./02-v0.1.x-stabilize/group-vs-dm-privacy.md)
 - [ ] อย่า login ที่ `/dashboard` (LINE 400 invalid url) — Admin ใช้ `/liff/admin`; `/dashboard` redirect ไปที่นั่นแล้ว
 - [ ] ก่อน UAT: ตาม [05-test-uat/wave0-ops.md](./05-test-uat/wave0-ops.md)
 
@@ -50,12 +51,11 @@ npm run db:push
 - [ ] เชิญคนใหม่เข้ากลุ่ม active → ได้ปุ่มตั้งโปรไฟล์/แดชบอร์ด (**ไม่มี** ปุ่มยืนยันกลุ่มซ้ำ)
 - [ ] พิมพ์ `/เมนู` → ได้ปุ่ม LIFF
 - [ ] พิมพ์ `/แผน` หรือ `แผนวันนี้` → Flex แผนมื้อวันนี้
-- [ ] ส่งรูปในกลุ่ม → ack ในกลุ่ม + Flex ผลแคล (ไทย + รูป) กลับกลุ่ม
-- [ ] เชิญบอทกลุ่มอื่นแล้วไม่กดยืนยัน → บอทออกเองภายใน ~15 นาที
-- [ ] ส่งรูปอาหาร ≥3 ครั้ง → ได้ข้อความประมาณการ + ลิงก์แก้
-- [ ] แก้ค่าใน `/liff/food/[id]/edit` สำเร็จ
-- [ ] ยิง cron จาก Admin `/liff/admin` หรือ: `curl -H "Authorization: Bearer $CRON_SECRET" https://<app>/api/cron/daily-plan`
-- [ ] `/น้ำหนัก 65.5` และ `/สรุปวันนี้` ในกลุ่ม
+- [ ] ส่งรูปในกลุ่ม → ack ในกลุ่ม + Flex ผลแคล (ไทย + รูป) ใน**แชทส่วนตัว**เจ้าของรูป
+- [ ] สมาชิกใหม่เข้ากลุ่ม active → ปุ่มเพิ่มเพื่อน OA
+- [ ] แอดเพื่อน OA → Flex ตั้งโปรไฟล์ใน 1:1; onboard แล้วได้แผนใน 1:1
+- [ ] แท็บ「แผน」: list หน้าละ 10 + เปิดวันย้อนหลัง
+- [ ] ใน 1:1: `/แผน` `/สรุปวันนี้` `/น้ำหนัก` `/เมนู` ใช้ได้
 - [ ] เปิด `/liff/dashboard` เห็นสรุป
 - [ ] เปิด `/liff/admin` ด้วย LINE admin → เห็นข้อมูล; LINE อื่นเข้าไม่ได้
 - [ ] `/dashboard` redirect ไป `/liff/admin` (ไม่ login ที่ path `/dashboard`)

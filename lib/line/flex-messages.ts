@@ -154,25 +154,41 @@ export function verifyButtonsMessage(text: string, verifyUrl: string): LineFlexM
 }
 
 export function welcomeMemberButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
+  const addFriend =
+    process.env.LINE_OA_ADD_FRIEND_URL || `${baseUrl}/liff/onboarding`;
   return bubble(
-    "ตั้งโปรไฟล์ FitKub",
-    "ยินดีต้อนรับ",
-    "ยินดีต้อนรับ FitKub!\nตั้งโปรไฟล์ของตัวเองเพื่อคำนวณงบแคล (ไม่ต้องยืนยันกลุ่มซ้ำ)",
+    "ยินดีต้อนรับ FitKub",
+    "ตั้งค่าในแชทส่วนตัว",
+    "ยินดีต้อนรับ!\nเพิ่มเพื่อน FitKub แล้วเปิดแชทส่วนตัวเพื่อตั้งโปรไฟล์และรับแผน (ไม่โชว์ข้อมูลส่วนตัวในกลุ่ม)",
     [
+      { type: "uri", label: "เพิ่มเพื่อน FitKub", uri: addFriend },
       { type: "uri", label: "ตั้งโปรไฟล์", uri: `${baseUrl}/liff/onboarding` },
-      { type: "uri", label: "เปิดแดชบอร์ด", uri: `${baseUrl}/liff/dashboard` },
     ],
   );
 }
 
 export function groupReadyButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
+  const addFriend =
+    process.env.LINE_OA_ADD_FRIEND_URL || `${baseUrl}/liff/onboarding`;
   return bubble(
     "กลุ่ม FitKub พร้อมใช้",
     "กลุ่มพร้อมใช้แล้ว",
-    "กลุ่มพร้อมใช้แล้ว!\nสมาชิกแต่ละคนกดตั้งโปรไฟล์ของตัวเองได้เลย",
+    "กลุ่มพร้อมใช้แล้ว!\nสมาชิกแต่ละคนเพิ่มเพื่อนบอท แล้วตั้งโปรไฟล์ในแชทส่วนตัวเพื่อรับแผนเช้า",
+    [
+      { type: "uri", label: "เพิ่มเพื่อน FitKub", uri: addFriend },
+      { type: "uri", label: "ตั้งโปรไฟล์", uri: `${baseUrl}/liff/onboarding` },
+    ],
+  );
+}
+
+export function dmOnboardingButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
+  return bubble(
+    "ตั้งโปรไฟล์ FitKub",
+    "เริ่มใช้งาน",
+    "ตั้งโปรไฟล์เพื่อคำนวณงบแคลและรับแผนมื้อในแชทนี้",
     [
       { type: "uri", label: "ตั้งโปรไฟล์", uri: `${baseUrl}/liff/onboarding` },
-      { type: "uri", label: "เปิดแดชบอร์ด", uri: `${baseUrl}/liff/dashboard` },
+      { type: "uri", label: "เปิดวันนี้", uri: `${baseUrl}/liff/dashboard` },
     ],
   );
 }
@@ -180,8 +196,8 @@ export function groupReadyButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMes
 export function menuButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
   return bubble("เมนู FitKub", "เลือกเมนู", "เปิดหน้า LIFF ที่ต้องการได้จากปุ่มด้านล่าง", [
     { type: "uri", label: "วันนี้", uri: `${baseUrl}/liff/dashboard` },
+    { type: "uri", label: "แผน", uri: `${baseUrl}/liff/plans` },
     { type: "uri", label: "อาหาร", uri: `${baseUrl}/liff/food` },
-    { type: "uri", label: "น้ำหนัก", uri: `${baseUrl}/liff/weight` },
     { type: "uri", label: "โปรไฟล์", uri: `${baseUrl}/liff/profile` },
   ]);
 }

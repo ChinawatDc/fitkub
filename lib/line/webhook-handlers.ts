@@ -9,6 +9,7 @@ import {
   upsertHabitLog,
 } from "@/lib/habits";
 import {
+  dmOnboardingButtonsMessage,
   downloadMessageContent,
   getGroupSummary,
   leaveGroup,
@@ -18,7 +19,12 @@ import {
   verifyButtonsMessage,
   welcomeMemberButtonsMessage,
 } from "@/lib/line/client";
-import { sumCaloriesToday, upsertWeight, getOrCreateTodayPlanForUser, toDailyPlanFlex } from "@/lib/nutrition/plans";
+import {
+  sumCaloriesToday,
+  upsertWeight,
+  getOrCreateTodayPlanForUser,
+  toDailyPlanFlex,
+} from "@/lib/nutrition/plans";
 import { entitlementBlockReason } from "@/lib/tenant";
 import { upsertUserByLineId } from "@/lib/users";
 import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
@@ -62,6 +68,10 @@ async function handleOne(event: LineEvent) {
   }
   if (event.type === "memberJoined") {
     await handleMemberJoined(event);
+    return;
+  }
+  if (event.type === "follow") {
+    await handleFollow(event);
     return;
   }
   if (event.type === "message" && event.message?.type === "image") {
@@ -180,6 +190,18 @@ async function handleMemberJoined(event: LineEvent) {
   }
 }
 
+async function handleFollow(event: LineEvent) {
+  const lineUserId = event.source?.userId;
+  if (!lineUserId) return;
+  await upsertUserByLineId({ lineUserId });
+  const msg = dmOnboardingButtonsMessage();
+  if (event.replyToken) {
+    await replyMessage(event.replyToken, [msg]);
+  } else {
+    await pushMessage(lineUserId, [msg]);
+  }
+}
+
 async function requireActiveGroup(lineGroupId: string) {
   const db = getDb();
   const group = await db.query.lineGroups.findFirst({
@@ -194,7 +216,20 @@ async function handleImage(event: LineEvent) {
   const lineUserId = event.source?.userId;
   const messageId = event.message?.id;
   const replyToken = event.replyToken;
-  if (!lineGroupId || !lineUserId || !messageId) return;
+  if (!lineUserId || !messageId) return;
+
+  // 1:1 image — not supported this round
+  if (!lineGroupId) {
+    if (replyToken) {
+      await replyMessage(replyToken, [
+        {
+          type: "text",
+          text: "ส่งรูปอาหารในกลุ่ม FitKub ที่ active นะ — ผลละเอียดจะส่งกลับมาในแชทส่วนตัวนี้",
+        },
+      ]);
+    }
+    return;
+  }
 
   const group = await requireActiveGroup(lineGroupId);
   if (!group) {
@@ -216,7 +251,10 @@ async function handleImage(event: LineEvent) {
 
   if (replyToken) {
     await replyMessage(replyToken, [
-      { type: "text", text: "กำลังวิเคราะห์รูปอาหาร ประมาณการแคลอรี่สักครู่…" },
+      {
+        type: "text",
+        text: "กำลังวิเคราะห์รูป… รายละเอียดจะส่งในแชทส่วนตัวกับบอท",
+      },
     ]);
   }
 
@@ -237,6 +275,7 @@ async function handleImage(event: LineEvent) {
       await processFoodImageJob({
         foodLogId: log.id,
         lineGroupId,
+        lineUserId,
         imageBytes: bytes,
       });
       await trackEvent("food_logged", { userId: user.id, groupId: group.id });
@@ -263,6 +302,8 @@ async function handleText(event: LineEvent) {
   const lineUserId = event.source?.userId;
   const replyToken = event.replyToken;
   if (!lineUserId || !replyToken) return;
+
+  const isDm = !lineGroupId;
 
   if (text === "/เมนู" || text === "/ช่วยเหลือ") {
     await replyMessage(replyToken, [menuButtonsMessage()]);
@@ -307,7 +348,7 @@ async function handleText(event: LineEvent) {
     const kg = Number(weightMatch[1]);
     await upsertWeight(user.id, kg);
     await replyMessage(replyToken, [
-      { type: "text", text: `บันทึกน้ำหนัก ${kg} kg แล้ว ✅` },
+      { type: "text", text: `บันทึกน้ำหนัก ${kg} kg แล้ว` },
     ]);
     return;
   }
@@ -348,6 +389,7 @@ async function handleText(event: LineEvent) {
           `งบ: ${budget} kcal`,
           profile?.onboardingCompleted ? "" : "(ยังไม่ onboard — งบอาจยังไม่มี)",
           `ดูรายละเอียด: ${getAppBaseUrl()}/liff/dashboard`,
+          `ประวัติแผน: ${getAppBaseUrl()}/liff/plans`,
           `แผนมื้อ: พิมพ์ /แผน`,
           `เมนู: พิมพ์ /เมนู`,
         ]
@@ -362,9 +404,34 @@ async function handleText(event: LineEvent) {
     await replyMessage(replyToken, [
       {
         type: "text",
-        text: "คำสั่งที่ใช้ได้:\n/เมนู\n/ช่วยเหลือ\n/แผน\n/น้ำหนัก 65.5\n/น้ำ 8\n/นอน 7\n/ออกกำลัง 30\n/สรุปวันนี้",
+        text: [
+          "คำสั่งที่ใช้ได้:",
+          "/เมนู",
+          "/ช่วยเหลือ",
+          "/แผน",
+          "/น้ำหนัก 65.5",
+          "/น้ำ 8",
+          "/นอน 7",
+          "/ออกกำลัง 30",
+          "/สรุปวันนี้",
+          isDm ? "" : "(แนะนำตั้งโปรไฟล์และดูแผนในแชทส่วนตัวกับบอท)",
+        ]
+          .filter(Boolean)
+          .join("\n"),
       },
     ]);
+    return;
+  }
+
+  // First free-text DM → nudge onboarding
+  if (isDm) {
+    const db = getDb();
+    const profile = await db.query.userProfiles.findFirst({
+      where: eq(userProfiles.userId, user.id),
+    });
+    if (!profile?.onboardingCompleted) {
+      await replyMessage(replyToken, [dmOnboardingButtonsMessage()]);
+    }
   }
 }
 

@@ -57,6 +57,7 @@ export type LineMessage =
 
 export {
   dailyPlanFlexMessage,
+  dmOnboardingButtonsMessage,
   foodAnalysisFlexMessage,
   groupReadyButtonsMessage,
   menuButtonsMessage,
