@@ -1,4 +1,6 @@
-import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import React from "react";
+import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { pdfBrandIconPath } from "@/lib/export/pdf-fonts";
 
 export type MonthlyReportLocale = "th" | "en";
 
@@ -24,7 +26,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
     fontSize: 11,
     color: "#1a2e24",
-    fontFamily: "Helvetica",
+    fontFamily: "Sarabun",
   },
   header: {
     flexDirection: "row",
@@ -35,17 +37,9 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   headerCenter: { flex: 1, alignItems: "center" },
-  brandMark: {
-    width: 36,
-    height: 36,
-    borderWidth: 1.5,
-    borderColor: "#047857",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brandMarkText: { fontSize: 10, color: "#047857", fontFamily: "Helvetica-Bold" },
-  title: { fontSize: 16, fontFamily: "Helvetica-Bold", color: "#064e3b" },
-  subtitle: { fontSize: 10, marginTop: 4, color: "#57534e" },
+  brandIcon: { width: 36, height: 36, objectFit: "contain" },
+  title: { fontSize: 16, fontFamily: "Sarabun", fontWeight: 700, color: "#064e3b" },
+  subtitle: { fontSize: 10, marginTop: 4, color: "#57534e", fontFamily: "Sarabun" },
   spacer: { width: 36 },
   table: { marginTop: 8, borderWidth: 1, borderColor: "#d1d5db" },
   row: {
@@ -59,7 +53,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 10,
     backgroundColor: "#f4faf7",
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "Sarabun",
+    fontWeight: 700,
     fontSize: 10,
   },
   cellValue: {
@@ -67,6 +62,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 10,
     fontSize: 10,
+    fontFamily: "Sarabun",
   },
   footer: {
     position: "absolute",
@@ -79,7 +75,8 @@ const styles = StyleSheet.create({
     borderTopColor: "#d1d5db",
     paddingTop: 8,
   },
-  footerText: { fontSize: 9, color: "#57534e", textAlign: "right" },
+  footerText: { fontSize: 9, color: "#57534e", textAlign: "right", fontFamily: "Sarabun" },
+  disclaimer: { marginTop: 16, fontSize: 9, color: "#78716c", fontFamily: "Sarabun" },
 });
 
 function t(locale: MonthlyReportLocale, th: string, en: string) {
@@ -93,32 +90,20 @@ export function MonthlyReportDocument({ data }: { data: MonthlyReportData }) {
       : `${String(data.month).padStart(2, "0")}/${data.year}`;
 
   const rows: [string, string][] = [
-    [
-      t(data.locale, "ผู้ใช้", "User"),
-      data.displayName,
-    ],
-    [
-      t(data.locale, "แคลเฉลี่ยต่อวัน", "Avg calories / day"),
-      `~${data.avgCal} kcal`,
-    ],
+    [t(data.locale, "ผู้ใช้", "User"), data.displayName],
+    [t(data.locale, "แคลเฉลี่ยต่อวัน", "Avg calories / day"), `~${data.avgCal} kcal`],
     [
       t(data.locale, "แคลรวม / จำนวนมื้อ", "Total kcal / meals"),
       `${Math.round(data.totalCal)} / ${data.meals}`,
     ],
-    [
-      t(data.locale, "มื้อที่ยืนยัน", "Confirmed meals"),
-      String(data.confirmed),
-    ],
+    [t(data.locale, "มื้อที่ยืนยัน", "Confirmed meals"), String(data.confirmed)],
     [
       t(data.locale, "น้ำหนักต้น → ปลายเดือน", "Weight start → end"),
       data.weightStart && data.weightEnd
         ? `${data.weightStart} → ${data.weightEnd} kg`
         : t(data.locale, "ไม่มีข้อมูล", "No data"),
     ],
-    [
-      t(data.locale, "วันที่บันทึกนิสัย", "Habit log days"),
-      String(data.habitDays),
-    ],
+    [t(data.locale, "วันที่บันทึกนิสัย", "Habit log days"), String(data.habitDays)],
   ];
 
   return (
@@ -132,9 +117,8 @@ export function MonthlyReportDocument({ data }: { data: MonthlyReportData }) {
             </Text>
             <Text style={styles.subtitle}>{monthLabel}</Text>
           </View>
-          <View style={styles.brandMark}>
-            <Text style={styles.brandMarkText}>FK</Text>
-          </View>
+          {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image */}
+          <Image src={pdfBrandIconPath()} style={styles.brandIcon} />
         </View>
 
         <View style={styles.table}>
@@ -146,7 +130,7 @@ export function MonthlyReportDocument({ data }: { data: MonthlyReportData }) {
           ))}
         </View>
 
-        <Text style={{ marginTop: 16, fontSize: 9, color: "#78716c" }}>
+        <Text style={styles.disclaimer}>
           {t(
             data.locale,
             "ตัวเลขโภชนาการเป็นประมาณการ — ข้อมูลของคุณเอง อย่าแชร์หากอ่อนไหว",

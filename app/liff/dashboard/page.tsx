@@ -173,19 +173,6 @@ export default function LiffDashboardPage() {
           ) : null}
         </section>
       )}
-
-      <Link
-        href="/liff/food"
-        className="pressable rounded-2xl border border-emerald-900/10 bg-white/80 px-4 py-3 text-sm font-medium text-emerald-900"
-      >
-        ดูอาหารวันนี้
-      </Link>
-      <Link
-        href="/liff/profile"
-        className="pressable rounded-2xl border border-emerald-900/10 bg-white/80 px-4 py-3 text-sm font-medium text-emerald-900"
-      >
-        ขอรายงาน PDF
-      </Link>
     </main>
   );
 }
