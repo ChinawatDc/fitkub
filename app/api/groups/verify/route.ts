@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { groupMembers, lineGroups } from "@/lib/db/schema";
 import { getBearerToken, verifyLineIdToken } from "@/lib/line/auth";
+import { groupReadyButtonsMessage, pushMessage } from "@/lib/line/client";
 import { upsertUserByLineId } from "@/lib/users";
 
 export async function POST(req: Request) {
@@ -41,6 +42,8 @@ export async function POST(req: Request) {
       pictureUrl: id.picture,
     });
 
+    const wasPending = group.status !== "active";
+
     await db
       .update(lineGroups)
       .set({
@@ -58,6 +61,14 @@ export async function POST(req: Request) {
         userId: user.id,
         role: "owner",
       });
+    }
+
+    if (wasPending) {
+      try {
+        await pushMessage(group.lineGroupId, [groupReadyButtonsMessage()]);
+      } catch (e) {
+        console.error("post-verify push failed", e instanceof Error ? e.message : e);
+      }
     }
 
     return NextResponse.json({

@@ -5,28 +5,34 @@
 ## 1) สร้างบัญชี / ทรัพยากร
 - [ ] Neon project → คัดลอก `DATABASE_URL`
 - [ ] Cloudflare R2 bucket **private** + API token → `R2_*`
-- [ ] Anthropic API key → `ANTHROPIC_API_KEY`
+- [ ] Anthropic API key → `ANTHROPIC_API_KEY` (หรือ `OPENAI_API_KEY`)
 - [ ] สร้าง `CRON_SECRET` (สุ่มยาว ๆ)
+- [ ] ตั้ง `ADMIN_LINE_USER_IDS` (LINE user id ของแอดมิน เช่น `U8ff1c6f…`)
 
 ## 2) LINE Developers
 - [ ] สร้าง Messaging API channel → `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN`
-- [ ] เปิด webhook, ปิด "Aggregate messages" ถ้ามี, ใส่ URL หลัง deploy: `https://<app>/api/line/webhook`
-- [ ] สร้าง LIFF app (ขนาด Full) endpoint: `https://<app>/liff/dashboard` (หรือ root LIFF path ที่ใช้)
+- [ ] Webhook URL: `https://fitkub.vercel.app/api/line/webhook` (หรือโดเมนของคุณ)
+- [ ] **Use webhook = On** → กด **Verify** ให้ผ่าน
+- [ ] Allow bot to join group chats = Enabled
+- [ ] สร้าง LINE Login channel + LIFF app (ขนาด Full) endpoint: `https://<app>/liff/dashboard`
 - [ ] ตั้ง `LIFF_ID` + `NEXT_PUBLIC_LIFF_ID` ให้ตรงกัน
-- [ ] ใส่ `LINE_LOGIN_CHANNEL_ID` = Channel ID ตัวเลขของ LINE Login (หรือปล่อยว่างให้ระบบตัดจาก LIFF_ID)
-- [ ] เพิ่ม LIFF endpoints ที่ใช้จริง: `/liff/verify`, `/liff/onboarding`, `/liff/dashboard`, `/liff/food/*/edit` (Endpoint หลัก + อนุญาตโดเมน)
+- [ ] ใส่ `LINE_LOGIN_CHANNEL_ID` = Channel ID ของ LINE Login
+- [ ] อนุญาต path: `/liff/verify`, `/liff/onboarding`, `/liff/dashboard`, `/liff/food`, `/liff/weight`, `/liff/profile`, `/liff/food/*/edit`
 
 ## 3) Vercel
 ```bash
 npm i -g vercel
 vercel link
-vercel env add DATABASE_URL
-# … ใส่ env ทุกตัวจาก .env.example
+# ใส่ env ทุกตัวจาก .env.example (รวม ADMIN_LINE_USER_IDS)
 vercel --prod
 ```
-- [ ] ตั้ง `NEXT_PUBLIC_APP_URL=https://<your-domain>`
-- [ ] ตั้ง `CRON_SECRET` (Vercel จะส่ง `Authorization: Bearer <CRON_SECRET>` ให้ cron)
+- [ ] ตั้ง `NEXT_PUBLIC_APP_URL=https://fitkub.vercel.app`
+- [ ] ตั้ง `CRON_SECRET` (Vercel Cron ส่ง `Authorization: Bearer <CRON_SECRET>`)
+- [ ] หลังใส่ env แล้ว **Redeploy**
+- [ ] เปิด `https://fitkub.vercel.app/api/health` — `ok: true` และ checks เป็น true ก่อนเทสบอท
 - [ ] ตรวจ `vercel.json` crons: daily-plan `23:30 UTC` (= 06:30 Asia/Bangkok), verify-expiry ทุก 5 นาที
+
+ถ้าเชิญบอทแล้วเงียบ: ดู Vercel Logs หา `Invalid signature` / `LINE event error` / DB error แล้วเทียบ secret/token บน Vercel กับ LINE Console
 
 ## 4) Database
 บนเครื่องที่มี `DATABASE_URL`:
@@ -36,15 +42,18 @@ npm run db:push
 ```
 
 ## 5) E2E กลุ่มทดสอบ
-- [ ] เชิญบอทเข้ากลุ่มทดสอบ → ได้ปุ่มยืนยัน
-- [ ] กดยืนยันใน LIFF → กลุ่ม `active`
+- [ ] เชิญบอทเข้ากลุ่มทดสอบ → ได้ปุ่มยืนยัน (ภายใน 15 นาที)
+- [ ] กดยืนยันใน LIFF → กลุ่ม `active` + ในกลุ่มมีปุ่มตั้งโปรไฟล์ / แดชบอร์ด
+- [ ] Onboarding คนที่ยืนยัน → `/liff/onboarding`
+- [ ] เชิญคนใหม่เข้ากลุ่ม active → ได้ปุ่มตั้งโปรไฟล์/แดชบอร์ด (**ไม่มี** ปุ่มยืนยันกลุ่มซ้ำ)
+- [ ] พิมพ์ `/เมนู` → ได้ปุ่ม LIFF
 - [ ] เชิญบอทกลุ่มอื่นแล้วไม่กดยืนยัน → บอทออกเองภายใน ~15 นาที
 - [ ] ส่งรูปอาหาร ≥3 ครั้ง → ได้ข้อความประมาณการ + ลิงก์แก้
 - [ ] แก้ค่าใน `/liff/food/[id]/edit` สำเร็จ
-- [ ] Onboarding ทั้ง 2 คน
-- [ ] ยิง cron มือ: `curl -H "Authorization: Bearer $CRON_SECRET" https://<app>/api/cron/daily-plan`
+- [ ] ยิง cron จาก Admin `/dashboard` หรือ: `curl -H "Authorization: Bearer $CRON_SECRET" https://<app>/api/cron/daily-plan`
 - [ ] `/น้ำหนัก 65.5` และ `/สรุปวันนี้` ในกลุ่ม
-- [ ] เปิด `/liff/dashboard` เห็นสรุป + กราฟน้ำหนัก
+- [ ] เปิด `/liff/dashboard` เห็นสรุป
+- [ ] เปิด `/dashboard` ด้วย LINE admin → เห็นข้อมูล; LINE อื่นเข้าไม่ได้
 - [ ] ยืนยันว่า R2 object ไม่เปิด public โดยตรง
 
 ## 6) Go-live กับคู่

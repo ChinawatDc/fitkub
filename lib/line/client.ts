@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { env } from "@/lib/env";
+import { getAppBaseUrl } from "@/lib/utils";
 
 const LINE_API = "https://api-data.line.me/v2/bot";
 const LINE_MSG = "https://api.line.me/v2/bot";
@@ -35,6 +36,8 @@ async function lineFetch(path: string, init?: RequestInit) {
   return null;
 }
 
+export type LineUriAction = { type: "uri"; label: string; uri: string };
+
 export type LineMessage =
   | { type: "text"; text: string }
   | {
@@ -43,7 +46,7 @@ export type LineMessage =
       template: {
         type: "buttons";
         text: string;
-        actions: Array<{ type: "uri"; label: string; uri: string }>;
+        actions: LineUriAction[];
       };
     };
 
@@ -65,7 +68,11 @@ export async function leaveGroup(groupId: string) {
   return lineFetch(`/group/${encodeURIComponent(groupId)}/leave`, { method: "POST" });
 }
 
-export async function getGroupSummary(groupId: string): Promise<{ groupId: string; groupName: string; pictureUrl?: string }> {
+export async function getGroupSummary(groupId: string): Promise<{
+  groupId: string;
+  groupName: string;
+  pictureUrl?: string;
+}> {
   return lineFetch(`/group/${encodeURIComponent(groupId)}/summary`);
 }
 
@@ -80,14 +87,55 @@ export async function downloadMessageContent(messageId: string): Promise<Buffer>
   return Buffer.from(ab);
 }
 
-export function verifyButtonsMessage(text: string, verifyUrl: string): LineMessage {
+function buttonsMessage(
+  altText: string,
+  text: string,
+  actions: LineUriAction[],
+): LineMessage {
   return {
     type: "template",
-    altText: "ยืนยันกลุ่ม FitKub",
+    altText,
     template: {
       type: "buttons",
       text: text.slice(0, 160),
-      actions: [{ type: "uri", label: "ยืนยันกลุ่ม", uri: verifyUrl }],
+      actions: actions.slice(0, 4),
     },
   };
+}
+
+export function verifyButtonsMessage(text: string, verifyUrl: string): LineMessage {
+  return buttonsMessage("ยืนยันกลุ่ม FitKub", text, [
+    { type: "uri", label: "ยืนยันกลุ่ม", uri: verifyUrl },
+  ]);
+}
+
+export function welcomeMemberButtonsMessage(baseUrl = getAppBaseUrl()): LineMessage {
+  return buttonsMessage(
+    "ตั้งโปรไฟล์ FitKub",
+    "ยินดีต้อนรับ FitKub!\nตั้งโปรไฟล์ของตัวเองเพื่อคำนวณงบแคล (ไม่ต้องยืนยันกลุ่มซ้ำ)",
+    [
+      { type: "uri", label: "ตั้งโปรไฟล์", uri: `${baseUrl}/liff/onboarding` },
+      { type: "uri", label: "เปิดแดชบอร์ด", uri: `${baseUrl}/liff/dashboard` },
+    ],
+  );
+}
+
+export function groupReadyButtonsMessage(baseUrl = getAppBaseUrl()): LineMessage {
+  return buttonsMessage(
+    "กลุ่ม FitKub พร้อมใช้",
+    "กลุ่มพร้อมใช้แล้ว!\nสมาชิกแต่ละคนกดตั้งโปรไฟล์ของตัวเองได้เลย",
+    [
+      { type: "uri", label: "ตั้งโปรไฟล์", uri: `${baseUrl}/liff/onboarding` },
+      { type: "uri", label: "เปิดแดชบอร์ด", uri: `${baseUrl}/liff/dashboard` },
+    ],
+  );
+}
+
+export function menuButtonsMessage(baseUrl = getAppBaseUrl()): LineMessage {
+  return buttonsMessage("เมนู FitKub", "เลือกเมนู FitKub", [
+    { type: "uri", label: "วันนี้", uri: `${baseUrl}/liff/dashboard` },
+    { type: "uri", label: "อาหาร", uri: `${baseUrl}/liff/food` },
+    { type: "uri", label: "น้ำหนัก", uri: `${baseUrl}/liff/weight` },
+    { type: "uri", label: "โปรไฟล์", uri: `${baseUrl}/liff/profile` },
+  ]);
 }
