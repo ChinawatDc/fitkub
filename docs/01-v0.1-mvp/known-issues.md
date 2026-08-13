@@ -2,9 +2,6 @@
 
 Severity: **P0** ใช้รายวันไม่ได้ · **P1** รำคาญแต่มี workaround · **P2** cosmetic
 
-แผนแก้รวม (security / perf / quality) สำหรับ agent:  
-→ [../00-ops/agent-remediation-plan.md](../00-ops/agent-remediation-plan.md)
-
 | ID | Severity | อาการ | Workaround | จะแก้ใน |
 |----|----------|--------|------------|---------|
 | | | | | |

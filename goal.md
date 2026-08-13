@@ -40,10 +40,6 @@
 |---|---|---|
 | ยังไม่ได้ deploy จริง | Neon / R2 / LINE / Anthropic / Vercel env จากผู้ใช้ | human |
 
-## Agent remediation (ก่อน/คู่ go-live)
-แผนแก้ security · correctness · performance · คุณภาพโค้ด สำหรับ Cursor agent:  
-→ [`docs/00-ops/agent-remediation-plan.md`](docs/00-ops/agent-remediation-plan.md) (ทำ P0 ก่อน แล้ว P1/P2 — อย่าเปิดฟีเจอร์ V0.2/V1 ใหม่ในรอบนี้)
-
 ## Next after G1
 V0.2.0 — habit evening ping + weekly summary (คิว vision เลื่อน) — โค้ดบน `release/0.2.0`
 จากนั้น V1.0.0 ตาม docs/04
