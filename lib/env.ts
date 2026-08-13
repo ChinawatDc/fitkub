@@ -32,8 +32,11 @@ export const env = {
   get r2BucketName() {
     return required("R2_BUCKET_NAME");
   },
+  get openaiApiKey() {
+    return process.env.OPENAI_API_KEY || "";
+  },
   get anthropicApiKey() {
-    return required("ANTHROPIC_API_KEY");
+    return process.env.ANTHROPIC_API_KEY || "";
   },
   get cronSecret() {
     return required("CRON_SECRET");

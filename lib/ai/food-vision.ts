@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 import { z } from "zod";
 import { env } from "@/lib/env";
 
@@ -19,12 +20,49 @@ const SYSTEM = `You are a nutrition estimator for Thai and international meals.
 Estimate from a food photo. Return JSON only, no markdown.
 Be conservative with portions when unsure. Values are estimates.`;
 
-export async function analyzeFoodImage(
-  imageBytes: Buffer,
-  mediaType: "image/jpeg" | "image/png" | "image/gif" | "image/webp" = "image/jpeg",
-): Promise<{ parsed: FoodVisionResult; raw: unknown }> {
-  const client = new Anthropic({ apiKey: env.anthropicApiKey });
+const USER_PROMPT = `Estimate nutrition for this meal. Respond with JSON only:
+{"food_name":"string","meal_type_guess":"breakfast|lunch|dinner|snack","estimated_calories":number,"protein_g":number,"carbs_g":number,"fat_g":number,"confidence":"low|medium|high","notes":"string"}`;
 
+function parseVisionText(text: string): { parsed: FoodVisionResult; raw: unknown } {
+  const jsonMatch = text.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    throw new Error("Vision response had no JSON");
+  }
+  const raw = JSON.parse(jsonMatch[0]) as unknown;
+  const parsed = foodVisionSchema.parse(raw);
+  return { parsed, raw };
+}
+
+async function analyzeWithOpenAI(
+  imageBytes: Buffer,
+  mediaType: "image/jpeg" | "image/png" | "image/gif" | "image/webp",
+) {
+  const client = new OpenAI({ apiKey: env.openaiApiKey });
+  const dataUrl = `data:${mediaType};base64,${imageBytes.toString("base64")}`;
+  const response = await client.chat.completions.create({
+    model: "gpt-4o",
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: SYSTEM },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: USER_PROMPT },
+          { type: "image_url", image_url: { url: dataUrl } },
+        ],
+      },
+    ],
+    max_tokens: 1024,
+  });
+  const text = response.choices[0]?.message?.content || "";
+  return parseVisionText(text);
+}
+
+async function analyzeWithAnthropic(
+  imageBytes: Buffer,
+  mediaType: "image/jpeg" | "image/png" | "image/gif" | "image/webp",
+) {
+  const client = new Anthropic({ apiKey: env.anthropicApiKey });
   const response = await client.messages.create({
     model: "claude-sonnet-4-20250514",
     max_tokens: 1024,
@@ -41,23 +79,25 @@ export async function analyzeFoodImage(
               data: imageBytes.toString("base64"),
             },
           },
-          {
-            type: "text",
-            text: `Estimate nutrition for this meal. Respond with JSON only:
-{"food_name":"string","meal_type_guess":"breakfast|lunch|dinner|snack","estimated_calories":number,"protein_g":number,"carbs_g":number,"fat_g":number,"confidence":"low|medium|high","notes":"string"}`,
-          },
+          { type: "text", text: USER_PROMPT },
         ],
       },
     ],
   });
-
   const textBlock = response.content.find((c) => c.type === "text");
   const text = textBlock && textBlock.type === "text" ? textBlock.text : "";
-  const jsonMatch = text.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) {
-    throw new Error("Vision response had no JSON");
+  return parseVisionText(text);
+}
+
+export async function analyzeFoodImage(
+  imageBytes: Buffer,
+  mediaType: "image/jpeg" | "image/png" | "image/gif" | "image/webp" = "image/jpeg",
+): Promise<{ parsed: FoodVisionResult; raw: unknown }> {
+  if (env.openaiApiKey) {
+    return analyzeWithOpenAI(imageBytes, mediaType);
   }
-  const raw = JSON.parse(jsonMatch[0]) as unknown;
-  const parsed = foodVisionSchema.parse(raw);
-  return { parsed, raw };
+  if (env.anthropicApiKey) {
+    return analyzeWithAnthropic(imageBytes, mediaType);
+  }
+  throw new Error("Set OPENAI_API_KEY or ANTHROPIC_API_KEY for food vision");
 }
