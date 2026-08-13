@@ -15,6 +15,7 @@ type PlanRow = {
   planDate: string;
   calorieBudget: string | null;
   caloriesEaten: number;
+  caloriesBurned?: number;
   remaining: number | null;
 };
 
@@ -87,6 +88,7 @@ function PlansListInner() {
               <tr className="border-b border-emerald-900/10 text-xs text-stone-500">
                 <th className="px-3 py-2 font-medium">วันที่</th>
                 <th className="px-2 py-2 text-right font-medium">กิน</th>
+                <th className="px-2 py-2 text-right font-medium">เผา</th>
                 <th className="px-2 py-2 text-right font-medium">งบ</th>
                 <th className="px-3 py-2 text-right font-medium">เหลือ</th>
               </tr>
@@ -107,6 +109,7 @@ function PlansListInner() {
                     </Link>
                   </td>
                   <td className="px-2 py-2.5 text-right tabular-nums">{row.caloriesEaten}</td>
+                  <td className="px-2 py-2.5 text-right tabular-nums">{row.caloriesBurned ?? 0}</td>
                   <td className="px-2 py-2.5 text-right tabular-nums">
                     {row.calorieBudget != null ? Math.round(Number(row.calorieBudget)) : "—"}
                   </td>

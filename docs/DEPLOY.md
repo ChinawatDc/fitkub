@@ -17,7 +17,7 @@
 - [ ] สร้าง LINE Login channel + LIFF app (ขนาด Full) endpoint: `https://<app>/liff/dashboard`
 - [ ] ตั้ง `LIFF_ID` + `NEXT_PUBLIC_LIFF_ID` ให้ตรงกัน
 - [ ] ใส่ `LINE_LOGIN_CHANNEL_ID` = Channel ID ของ LINE Login
-- [ ] อนุญาต path: `/liff/verify`, `/liff/onboarding`, `/liff/dashboard`, `/liff/plans`, `/liff/plans/*`, `/liff/food`, `/liff/weight`, `/liff/profile`, `/liff/food/*/edit`, **`/liff/admin`**, `/liff/report/monthly`, `/liff/billing`
+- [ ] อนุญาต path: `/liff/verify`, `/liff/onboarding`, `/liff/dashboard`, `/liff/plans`, `/liff/plans/*`, `/liff/food`, `/liff/food/*/edit`, `/liff/exercise`, `/liff/exercise/*/edit`, `/liff/weight`, `/liff/profile`, **`/liff/admin`**, `/liff/report/monthly`, `/liff/billing`
 - [ ] ตั้ง `LINE_OA_ADD_FRIEND_URL` (เช่น `https://line.me/R/ti/p/@xxxx`) สำหรับปุ่มเพิ่มเพื่อนเมื่อมีสมาชิกใหม่ — ดู [group-vs-dm-privacy](./02-v0.1.x-stabilize/group-vs-dm-privacy.md)
 - [ ] อย่า login ที่ `/dashboard` (LINE 400 invalid url) — Admin ใช้ `/liff/admin`; `/dashboard` redirect ไปที่นั่นแล้ว
 - [ ] ก่อน UAT: ตาม [05-test-uat/wave0-ops.md](./05-test-uat/wave0-ops.md)

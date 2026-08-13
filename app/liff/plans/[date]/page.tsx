@@ -19,6 +19,7 @@ export default function PlanDetailPage() {
   const { profile: userProfile } = useProfile();
   const [plan, setPlan] = useState<DaySummaryPlan>(null);
   const [caloriesEaten, setCaloriesEaten] = useState(0);
+  const [caloriesBurned, setCaloriesBurned] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -41,6 +42,7 @@ export default function PlanDetailPage() {
         if (!cancelled) {
           setPlan(data.plan);
           setCaloriesEaten(data.caloriesEaten ?? 0);
+          setCaloriesBurned(data.caloriesBurned ?? 0);
         }
       } catch (e) {
         if (!cancelled) setLoadError(e instanceof Error ? e.message : "load failed");
@@ -82,6 +84,7 @@ export default function PlanDetailPage() {
         <DaySummaryPanel
           planDate={date}
           caloriesEaten={caloriesEaten}
+          caloriesBurned={caloriesBurned}
           plan={plan}
           eatingStyle={userProfile?.eatingStyle}
         />

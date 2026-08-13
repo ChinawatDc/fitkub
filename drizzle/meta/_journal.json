@@ -33,5 +33,12 @@
     "when": 1755073000000,
     "tag": "0004_soft_delete_llm_stripe",
     "breakpoints": true
+  },
+  {
+    "idx": 5,
+    "version": "7",
+    "when": 1755074000000,
+    "tag": "0005_exercise_logs",
+    "breakpoints": true
   }
 ]

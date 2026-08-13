@@ -25,6 +25,7 @@
 | TDEE presets + IF/lifestyle + Mali | docs/02-v0.1.x-stabilize/tdee-presets-lifestyle.md | 2026-08-13 |
 | UAT polish: landing/today/PDF/soft-delete/LLM/dark/Stripe | docs/05-test-uat | 2026-08-13 |
 | Plans tab + group/DM privacy ship | docs/02-v0.1.x-stabilize/group-vs-dm-privacy.md | 2026-08-13 |
+| DM food + exercise vision + `/เมนู` Quick Reply | migration `0005_exercise_logs` | 2026-08-13 |
 | Deploy production URL | _(ใส่หลัง vercel --prod)_ | |
 | E2E กลุ่มทดสอบ | _(ติ๊กใน docs/DEPLOY.md + docs/05-test-uat)_ | |
 | Go-live กลุ่มคู่ | | |

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { dailyPlans } from "@/lib/db/schema";
 import { lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
-import { sumCaloriesForDate } from "@/lib/nutrition/plans";
+import { getDayCalorieSummary } from "@/lib/nutrition/plans";
 
 export const runtime = "nodejs";
 
@@ -25,10 +25,13 @@ export async function GET(req: Request, { params }: Params) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    const caloriesEaten = await sumCaloriesForDate(user.id, date);
+    const summary = await getDayCalorieSummary(user.id, date);
     return NextResponse.json({
       planDate: date,
-      caloriesEaten: Math.round(caloriesEaten),
+      caloriesEaten: Math.round(summary.eaten),
+      caloriesBurned: Math.round(summary.burned),
+      caloriesNet: Math.round(summary.net),
+      caloriesRemaining: summary.remaining != null ? Math.round(summary.remaining) : null,
       plan: {
         calorieBudget: plan.calorieBudget,
         tdee: plan.tdee,

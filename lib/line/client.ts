@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { env } from "@/lib/env";
 import type { FlexBubble } from "@/lib/line/flex-messages";
+import type { LineQuickReply } from "@/lib/line/quick-reply";
 
 const LINE_API = "https://api-data.line.me/v2/bot";
 const LINE_MSG = "https://api.line.me/v2/bot";
@@ -39,7 +40,7 @@ async function lineFetch(path: string, init?: RequestInit) {
 export type LineUriAction = { type: "uri"; label: string; uri: string };
 
 export type LineMessage =
-  | { type: "text"; text: string }
+  | { type: "text"; text: string; quickReply?: LineQuickReply }
   | {
       type: "flex";
       altText: string;
@@ -58,12 +59,14 @@ export type LineMessage =
 export {
   dailyPlanFlexMessage,
   dmOnboardingButtonsMessage,
+  exerciseAnalysisFlexMessage,
   foodAnalysisFlexMessage,
   groupReadyButtonsMessage,
-  menuButtonsMessage,
   verifyButtonsMessage,
   welcomeMemberButtonsMessage,
 } from "@/lib/line/flex-messages";
+
+export { menuQuickReplyMessage } from "@/lib/line/quick-reply";
 
 export async function replyMessage(replyToken: string, messages: LineMessage[]) {
   return lineFetch("/message/reply", {

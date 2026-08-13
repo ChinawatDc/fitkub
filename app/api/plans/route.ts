@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { dailyPlans } from "@/lib/db/schema";
 import { lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
-import { sumCaloriesForDate } from "@/lib/nutrition/plans";
+import { sumCaloriesForDate, sumExerciseCaloriesForDate } from "@/lib/nutrition/plans";
 
 export const runtime = "nodejs";
 
@@ -33,14 +33,21 @@ export async function GET(req: Request) {
 
     const items = await Promise.all(
       rows.map(async (p) => {
-        const caloriesEaten = await sumCaloriesForDate(user.id, p.planDate);
+        const [caloriesEaten, caloriesBurned] = await Promise.all([
+          sumCaloriesForDate(user.id, p.planDate),
+          sumExerciseCaloriesForDate(user.id, p.planDate),
+        ]);
         const budget = p.calorieBudget != null ? Number(p.calorieBudget) : null;
-        const remaining = budget != null ? Math.round(budget - caloriesEaten) : null;
+        const net = Math.round(caloriesEaten - caloriesBurned);
+        const remaining =
+          budget != null ? Math.round(budget - caloriesEaten + caloriesBurned) : null;
         return {
           planDate: p.planDate,
           calorieBudget: p.calorieBudget,
           tdee: p.tdee,
           caloriesEaten: Math.round(caloriesEaten),
+          caloriesBurned: Math.round(caloriesBurned),
+          caloriesNet: net,
           remaining,
         };
       }),

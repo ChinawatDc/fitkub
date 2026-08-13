@@ -37,6 +37,7 @@ export default function LiffDashboardPage() {
         <DaySummaryPanel
           planDate={summary?.planDate || ""}
           caloriesEaten={summary?.caloriesToday ?? 0}
+          caloriesBurned={summary?.caloriesBurnedToday ?? 0}
           plan={summary?.plan ?? null}
           eatingStyle={userProfile?.eatingStyle}
         />

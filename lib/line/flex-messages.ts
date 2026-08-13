@@ -193,15 +193,6 @@ export function dmOnboardingButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexM
   );
 }
 
-export function menuButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
-  return bubble("เมนู FitKub", "เลือกเมนู", "เปิดหน้า LIFF ที่ต้องการได้จากปุ่มด้านล่าง", [
-    { type: "uri", label: "วันนี้", uri: `${baseUrl}/liff/dashboard` },
-    { type: "uri", label: "แผน", uri: `${baseUrl}/liff/plans` },
-    { type: "uri", label: "อาหาร", uri: `${baseUrl}/liff/food` },
-    { type: "uri", label: "โปรไฟล์", uri: `${baseUrl}/liff/profile` },
-  ]);
-}
-
 const mealLabel: Record<string, string> = {
   breakfast: "เช้า",
   lunch: "กลางวัน",
@@ -431,6 +422,99 @@ export function foodAnalysisFlexMessage(input: {
     type: "bubble",
     size: "mega",
     header: header("ฟิตกับ", "ผลวิเคราะห์อาหาร"),
+    body: {
+      type: "box",
+      layout: "vertical",
+      backgroundColor: FOAM,
+      paddingAll: "20px",
+      contents: rows,
+    },
+    footer: footerButtons([{ type: "uri", label: "แก้ไขค่า", uri: input.editUrl }]),
+  };
+
+  if (input.imageUrl) {
+    bubbleContents.hero = {
+      type: "image",
+      url: input.imageUrl,
+      size: "full",
+      aspectRatio: "20:13",
+      aspectMode: "cover",
+    };
+  }
+
+  return {
+    type: "flex",
+    altText,
+    contents: bubbleContents,
+  };
+}
+
+export function exerciseAnalysisFlexMessage(input: {
+  activityName: string;
+  activityType: string;
+  durationMin: number | null;
+  distanceKm: number | null;
+  caloriesBurned: number;
+  confidence: string;
+  notes?: string | null;
+  editUrl: string;
+  imageUrl?: string;
+}): LineFlexMessage {
+  const conf = confidenceLabel[input.confidence] || input.confidence;
+  const altText = `ประมาณการออกกำลัง: ${input.activityName} ~${input.caloriesBurned} kcal`;
+  const detailParts: string[] = [];
+  if (input.durationMin != null) detailParts.push(`${Math.round(input.durationMin)} นาที`);
+  if (input.distanceKm != null) detailParts.push(`${input.distanceKm} กม.`);
+  detailParts.push(`ประเภท ${input.activityType}`);
+
+  const rows: FlexComponent[] = [
+    {
+      type: "text",
+      text: input.activityName,
+      wrap: true,
+      weight: "bold",
+      size: "xl",
+      color: INK,
+    },
+    {
+      type: "text",
+      text: `${detailParts.join(" · ")} · ความมั่นใจ ${conf}`,
+      size: "sm",
+      color: MUTED,
+      wrap: true,
+    },
+    {
+      type: "text",
+      text: `เผา ~${Math.round(input.caloriesBurned)} kcal`,
+      size: "xxl",
+      weight: "bold",
+      color: MINT,
+      margin: "md",
+    },
+    {
+      type: "text",
+      text: "ค่าประมาณการจากรูป — แก้ได้ใน LIFF",
+      size: "xs",
+      color: MUTED,
+      wrap: true,
+      margin: "md",
+    },
+  ];
+  if (input.notes) {
+    rows.push({
+      type: "text",
+      text: input.notes,
+      size: "sm",
+      color: MUTED,
+      wrap: true,
+      margin: "sm",
+    });
+  }
+
+  const bubbleContents: FlexBubble = {
+    type: "bubble",
+    size: "mega",
+    header: header("FitKub · ออกกำลัง", "บันทึกจากรูป"),
     body: {
       type: "box",
       layout: "vertical",

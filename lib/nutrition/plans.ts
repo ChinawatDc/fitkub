@@ -3,6 +3,7 @@ import { trackEvent } from "@/lib/analytics";
 import { getDb } from "@/lib/db/client";
 import {
   dailyPlans,
+  exerciseLogs,
   foodLogs,
   notificationLogs,
   userProfiles,
@@ -276,6 +277,45 @@ export async function sumCaloriesForDate(userId: string, isoDate: string) {
 
 export async function sumCaloriesToday(userId: string) {
   return sumCaloriesForDate(userId, bangkokDateString());
+}
+
+export async function sumExerciseCaloriesForDate(userId: string, isoDate: string) {
+  const db = getDb();
+  const start = new Date(`${isoDate}T00:00:00+07:00`);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  const rows = await db
+    .select({
+      total: sql<string>`coalesce(sum(${exerciseLogs.caloriesBurned}), 0)`,
+    })
+    .from(exerciseLogs)
+    .where(
+      and(
+        eq(exerciseLogs.userId, userId),
+        gte(exerciseLogs.loggedAt, start),
+        lt(exerciseLogs.loggedAt, end),
+        isNull(exerciseLogs.deletedAt),
+      ),
+    );
+  return Number(rows[0]?.total || 0);
+}
+
+export async function sumExerciseCaloriesToday(userId: string) {
+  return sumExerciseCaloriesForDate(userId, bangkokDateString());
+}
+
+export async function getDayCalorieSummary(userId: string, isoDate = bangkokDateString()) {
+  const db = getDb();
+  const [eaten, burned, plan] = await Promise.all([
+    sumCaloriesForDate(userId, isoDate),
+    sumExerciseCaloriesForDate(userId, isoDate),
+    db.query.dailyPlans.findFirst({
+      where: and(eq(dailyPlans.userId, userId), eq(dailyPlans.planDate, isoDate)),
+    }),
+  ]);
+  const budget = plan?.calorieBudget != null ? Number(plan.calorieBudget) : null;
+  const net = eaten - burned;
+  const remaining = budget != null ? budget - eaten + burned : null;
+  return { date: isoDate, eaten, burned, net, budget, remaining, plan };
 }
 
 export async function upsertWeight(userId: string, weightKg: number) {

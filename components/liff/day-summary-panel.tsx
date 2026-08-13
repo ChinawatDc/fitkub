@@ -19,22 +19,28 @@ export type DaySummaryPlan = {
 type Props = {
   planDate: string;
   caloriesEaten: number;
+  caloriesBurned?: number;
   plan: DaySummaryPlan;
   eatingStyle?: string | null;
   foodHref?: string;
+  exerciseHref?: string;
 };
 
 export function DaySummaryPanel({
   planDate,
   caloriesEaten,
+  caloriesBurned = 0,
   plan,
   eatingStyle,
   foodHref = "/liff/food",
+  exerciseHref = "/liff/exercise",
 }: Props) {
   const budget = plan?.calorieBudget ? Number(plan.calorieBudget) : null;
   const eaten = Math.round(caloriesEaten);
-  const remaining = budget != null ? Math.round(budget - eaten) : null;
-  const pct = budget && budget > 0 ? (eaten / budget) * 100 : 0;
+  const burned = Math.round(caloriesBurned);
+  const net = eaten - burned;
+  const remaining = budget != null ? Math.round(budget - eaten + burned) : null;
+  const pct = budget && budget > 0 ? (net / budget) * 100 : 0;
   const suggested = parseSuggestedPlan(plan?.suggestedMeals);
 
   const metaParts: string[] = [];
@@ -58,28 +64,46 @@ export function DaySummaryPanel({
           <p className="number-ticker mt-1 text-2xl font-semibold text-emerald-950">{eaten}</p>
         </div>
         <div className="bg-[var(--foam)] px-3 py-4 text-center">
+          <p className="text-[10px] uppercase tracking-wider text-stone-500">เผา</p>
+          <p className="number-ticker mt-1 text-2xl font-semibold text-emerald-950">{burned}</p>
+        </div>
+        <div className="bg-[var(--foam)] px-3 py-4 text-center">
+          <p className="text-[10px] uppercase tracking-wider text-stone-500">net</p>
+          <p className="number-ticker mt-1 text-2xl font-semibold text-emerald-950">{net}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-px border-t border-emerald-900/10 bg-emerald-900/10">
+        <div className="bg-[var(--foam)] px-3 py-3 text-center">
           <p className="text-[10px] uppercase tracking-wider text-stone-500">งบ</p>
-          <p className="number-ticker mt-1 text-2xl font-semibold text-emerald-950">
+          <p className="mt-1 text-lg font-semibold text-emerald-950">
             {budget != null ? Math.round(budget) : "—"}
           </p>
         </div>
-        <div className="bg-[var(--foam)] px-3 py-4 text-center">
-          <p className="text-[10px] uppercase tracking-wider text-stone-500">เหลือ</p>
-          <p className="number-ticker mt-1 text-2xl font-semibold text-emerald-950">
+        <div className="bg-[var(--foam)] px-3 py-3 text-center">
+          <p className="text-[10px] uppercase tracking-wider text-stone-500">เหลือ ≈</p>
+          <p className="mt-1 text-lg font-semibold text-emerald-950">
             {remaining != null ? remaining : "—"}
           </p>
         </div>
       </div>
 
       <div className="space-y-3 px-4 py-4">
-        {budget != null && budget > 0 ? <Progress value={pct} /> : null}
+        {budget != null && budget > 0 ? <Progress value={Math.max(0, pct)} /> : null}
         <p className="text-xs text-stone-500">
-          ค่าโภชนาการเป็นประมาณการ —{" "}
+          ค่าโภชนาการ/แคลที่เผาเป็นประมาณการ —{" "}
           <Link
             href={foodHref}
             className="pressable text-emerald-800 underline-offset-2 hover:underline"
           >
-            แก้ในรายการอาหาร
+            แก้ในอาหาร
+          </Link>
+          {" · "}
+          <Link
+            href={exerciseHref}
+            className="pressable text-emerald-800 underline-offset-2 hover:underline"
+          >
+            ออกกำลัง
           </Link>
         </p>
       </div>
@@ -124,7 +148,7 @@ export function DaySummaryPanel({
       {suggested.workouts.length > 0 ? (
         <div className="border-t border-emerald-900/10">
           <p className="px-4 py-2 text-xs font-medium uppercase tracking-wider text-emerald-900">
-            ออกกำลัง
+            ออกกำลังแนะนำ
           </p>
           <table className="w-full text-left text-sm">
             <thead>

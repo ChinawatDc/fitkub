@@ -1,7 +1,13 @@
 import { and, eq, lt } from "drizzle-orm";
 import { after } from "next/server";
 import { getDb } from "@/lib/db/client";
-import { dailyPlans, foodLogs, lineGroups, userProfiles } from "@/lib/db/schema";
+import {
+  exerciseLogs,
+  foodLogs,
+  lineGroups,
+  userProfiles,
+} from "@/lib/db/schema";
+import { processExerciseImageJob } from "@/lib/exercise/process-image";
 import { processFoodImageJob } from "@/lib/food/process-image";
 import {
   habitConfirmText,
@@ -13,21 +19,22 @@ import {
   downloadMessageContent,
   getGroupSummary,
   leaveGroup,
-  menuButtonsMessage,
+  menuQuickReplyMessage,
   pushMessage,
   replyMessage,
   verifyButtonsMessage,
   welcomeMemberButtonsMessage,
 } from "@/lib/line/client";
+import { consumeImageIntent, setImageIntent } from "@/lib/line/image-intent";
 import {
-  sumCaloriesToday,
+  getDayCalorieSummary,
   upsertWeight,
   getOrCreateTodayPlanForUser,
   toDailyPlanFlex,
 } from "@/lib/nutrition/plans";
-import { entitlementBlockReason } from "@/lib/tenant";
+import { entitlementBlockReason, listActiveGroupsForUser } from "@/lib/tenant";
 import { upsertUserByLineId } from "@/lib/users";
-import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
+import { getAppBaseUrl } from "@/lib/utils";
 import { captureException } from "@/lib/sentry";
 import { trackEvent } from "@/lib/analytics";
 
@@ -218,30 +225,105 @@ async function handleImage(event: LineEvent) {
   const replyToken = event.replyToken;
   if (!lineUserId || !messageId) return;
 
-  // 1:1 image — not supported this round
-  if (!lineGroupId) {
+  const user = await upsertUserByLineId({ lineUserId });
+  const db = getDb();
+
+  if (lineGroupId) {
+    const group = await requireActiveGroup(lineGroupId);
+    if (!group) {
+      if (replyToken) {
+        await replyMessage(replyToken, [
+          { type: "text", text: "กลุ่มนี้ยังไม่ยืนยัน หรือบอทไม่พร้อมรับรูป" },
+        ]);
+      }
+      return;
+    }
+
+    const blocked = await entitlementBlockReason(group.id);
+    if (blocked) {
+      if (replyToken) {
+        await replyMessage(replyToken, [{ type: "text", text: blocked }]);
+      }
+      return;
+    }
+
     if (replyToken) {
       await replyMessage(replyToken, [
         {
           type: "text",
-          text: "ส่งรูปอาหารในกลุ่ม FitKub ที่ active นะ — ผลละเอียดจะส่งกลับมาในแชทส่วนตัวนี้",
+          text: "กำลังวิเคราะห์รูป… รายละเอียดจะส่งในแชทส่วนตัวกับบอท",
+        },
+      ]);
+    }
+
+    const [log] = await db
+      .insert(foodLogs)
+      .values({
+        userId: user.id,
+        groupId: group.id,
+        source: "line_image",
+      })
+      .returning();
+
+    after(async () => {
+      try {
+        const bytes = await downloadMessageContent(messageId);
+        await processFoodImageJob({
+          foodLogId: log.id,
+          lineGroupId,
+          lineUserId,
+          imageBytes: bytes,
+          replyMode: "group_and_dm",
+        });
+        await trackEvent("food_logged", { userId: user.id, groupId: group.id });
+      } catch (e) {
+        console.error("food image after() failed", e instanceof Error ? e.message : e);
+        await captureException(e, { route: "line.image.after" });
+        try {
+          await pushMessage(lineGroupId, [
+            { type: "text", text: "วิเคราะห์รูปไม่สำเร็จ — ลองส่งรูปใหม่อีกครั้ง" },
+          ]);
+        } catch {
+          /* ignore */
+        }
+      }
+    });
+    return;
+  }
+
+  const profile = await db.query.userProfiles.findFirst({
+    where: eq(userProfiles.userId, user.id),
+  });
+  if (!profile?.onboardingCompleted) {
+    if (replyToken) {
+      await replyMessage(replyToken, [
+        {
+          type: "text",
+          text: [
+            "ตั้งโปรไฟล์ให้ครบก่อนส่งรูปนะ",
+            `เปิด: ${getAppBaseUrl()}/liff/onboarding`,
+          ].join("\n"),
         },
       ]);
     }
     return;
   }
 
-  const group = await requireActiveGroup(lineGroupId);
-  if (!group) {
+  const groups = await listActiveGroupsForUser(user.id);
+  if (groups.length === 0) {
     if (replyToken) {
       await replyMessage(replyToken, [
-        { type: "text", text: "กลุ่มนี้ยังไม่ยืนยัน หรือบอทไม่พร้อมรับรูป" },
+        {
+          type: "text",
+          text: "ยังไม่มีกลุ่ม FitKub ที่ active — เชิญบอทเข้ากลุ่มแล้วกดยืนยันก่อนส่งรูป",
+        },
       ]);
     }
     return;
   }
 
-  const blocked = await entitlementBlockReason(group.id);
+  const group = groups[0];
+  const blocked = await entitlementBlockReason(group.groupId);
   if (blocked) {
     if (replyToken) {
       await replyMessage(replyToken, [{ type: "text", text: blocked }]);
@@ -249,23 +331,58 @@ async function handleImage(event: LineEvent) {
     return;
   }
 
+  const intent = await consumeImageIntent(user.id);
+  if (intent === "exercise") {
+    if (replyToken) {
+      await replyMessage(replyToken, [
+        { type: "text", text: "กำลังอ่านค่าออกกำลังจากรูป… ส่งผลในแชทนี้" },
+      ]);
+    }
+    const [log] = await db
+      .insert(exerciseLogs)
+      .values({
+        userId: user.id,
+        groupId: group.groupId,
+        source: "line_image_dm",
+      })
+      .returning();
+
+    after(async () => {
+      try {
+        const bytes = await downloadMessageContent(messageId);
+        await processExerciseImageJob({
+          exerciseLogId: log.id,
+          lineUserId,
+          imageBytes: bytes,
+        });
+        await trackEvent("exercise_logged", { userId: user.id, groupId: group.groupId });
+      } catch (e) {
+        console.error("exercise image after() failed", e instanceof Error ? e.message : e);
+        await captureException(e, { route: "line.exercise.after" });
+        try {
+          await pushMessage(lineUserId, [
+            { type: "text", text: "วิเคราะห์รูปออกกำลังไม่สำเร็จ — ลองใหม่อีกครั้ง" },
+          ]);
+        } catch {
+          /* ignore */
+        }
+      }
+    });
+    return;
+  }
+
   if (replyToken) {
     await replyMessage(replyToken, [
-      {
-        type: "text",
-        text: "กำลังวิเคราะห์รูป… รายละเอียดจะส่งในแชทส่วนตัวกับบอท",
-      },
+      { type: "text", text: "กำลังวิเคราะห์รูปอาหาร… ส่งผลในแชทนี้" },
     ]);
   }
 
-  const user = await upsertUserByLineId({ lineUserId });
-  const db = getDb();
   const [log] = await db
     .insert(foodLogs)
     .values({
       userId: user.id,
-      groupId: group.id,
-      source: "line_image",
+      groupId: group.groupId,
+      source: "line_image_dm",
     })
     .returning();
 
@@ -274,20 +391,17 @@ async function handleImage(event: LineEvent) {
       const bytes = await downloadMessageContent(messageId);
       await processFoodImageJob({
         foodLogId: log.id,
-        lineGroupId,
         lineUserId,
         imageBytes: bytes,
+        replyMode: "dm_only",
       });
-      await trackEvent("food_logged", { userId: user.id, groupId: group.id });
+      await trackEvent("food_logged", { userId: user.id, groupId: group.groupId });
     } catch (e) {
-      console.error("food image after() failed", e instanceof Error ? e.message : e);
-      await captureException(e, { route: "line.image.after" });
+      console.error("food dm image after() failed", e instanceof Error ? e.message : e);
+      await captureException(e, { route: "line.image.dm.after" });
       try {
-        await pushMessage(lineGroupId, [
-          {
-            type: "text",
-            text: "วิเคราะห์รูปไม่สำเร็จ — ลองส่งรูปใหม่อีกครั้ง",
-          },
+        await pushMessage(lineUserId, [
+          { type: "text", text: "วิเคราะห์รูปไม่สำเร็จ — ลองส่งรูปใหม่อีกครั้ง" },
         ]);
       } catch {
         /* ignore */
@@ -306,7 +420,7 @@ async function handleText(event: LineEvent) {
   const isDm = !lineGroupId;
 
   if (text === "/เมนู" || text === "/ช่วยเหลือ") {
-    await replyMessage(replyToken, [menuButtonsMessage()]);
+    await replyMessage(replyToken, [menuQuickReplyMessage()]);
     return;
   }
 
@@ -324,6 +438,21 @@ async function handleText(event: LineEvent) {
   }
 
   const user = await upsertUserByLineId({ lineUserId });
+
+  if (text === "/ออกกำลังรูป") {
+    await setImageIntent(user.id, "exercise");
+    await replyMessage(replyToken, [
+      {
+        type: "text",
+        text: [
+          "โหมดออกกำลังเปิด 15 นาที",
+          "ส่งรูปหน้าจอเครื่องวิ่ง / นาฬิกา / แอป ในแชทส่วนตัวกับบอทได้เลย",
+          "(ในกลุ่มยังรับเฉพาะรูปอาหาร)",
+        ].join("\n"),
+      },
+    ]);
+    return;
+  }
 
   if (text === "/แผน" || text === "แผนวันนี้") {
     const plan = await getOrCreateTodayPlanForUser(user.id);
@@ -371,22 +500,24 @@ async function handleText(event: LineEvent) {
   }
 
   if (text === "/สรุปวันนี้") {
-    const calories = await sumCaloriesToday(user.id);
+    const summary = await getDayCalorieSummary(user.id);
     const db = getDb();
-    const plan = await db.query.dailyPlans.findFirst({
-      where: and(eq(dailyPlans.userId, user.id), eq(dailyPlans.planDate, bangkokDateString())),
-    });
     const profile = await db.query.userProfiles.findFirst({
       where: eq(userProfiles.userId, user.id),
     });
-    const budget = plan?.calorieBudget || "—";
+    const budget =
+      summary.budget != null ? String(Math.round(summary.budget)) : "—";
+    const remaining =
+      summary.remaining != null ? String(Math.round(summary.remaining)) : "—";
     await replyMessage(replyToken, [
       {
         type: "text",
         text: [
           `สรุปวันนี้`,
-          `กินไปแล้ว ~${Math.round(calories)} kcal`,
-          `งบ: ${budget} kcal`,
+          `กิน ~${Math.round(summary.eaten)} kcal`,
+          `เผา ~${Math.round(summary.burned)} kcal`,
+          `net ~${Math.round(summary.net)} kcal`,
+          `งบ: ${budget} kcal · เหลือ ≈ ${remaining}`,
           profile?.onboardingCompleted ? "" : "(ยังไม่ onboard — งบอาจยังไม่มี)",
           `ดูรายละเอียด: ${getAppBaseUrl()}/liff/dashboard`,
           `ประวัติแผน: ${getAppBaseUrl()}/liff/plans`,
@@ -413,6 +544,7 @@ async function handleText(event: LineEvent) {
           "/น้ำ 8",
           "/นอน 7",
           "/ออกกำลัง 30",
+          "/ออกกำลังรูป",
           "/สรุปวันนี้",
           isDm ? "" : "(แนะนำตั้งโปรไฟล์และดูแผนในแชทส่วนตัวกับบอท)",
         ]
@@ -423,7 +555,6 @@ async function handleText(event: LineEvent) {
     return;
   }
 
-  // First free-text DM → nudge onboarding
   if (isDm) {
     const db = getDb();
     const profile = await db.query.userProfiles.findFirst({

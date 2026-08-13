@@ -47,7 +47,7 @@ export default function LiffFoodPage() {
       {items.length === 0 && !loading ? (
         <EmptyState
           title="ยังไม่มี log อาหาร"
-          description="ส่งรูปอาหารในกลุ่ม LINE ที่ active ได้เลย"
+          description="ส่งรูปอาหารในกลุ่ม LINE หรือแชทส่วนตัวกับบอทได้เลย"
         />
       ) : (
         <ul className="flex flex-col gap-3">

@@ -60,3 +60,7 @@ export async function getPresignedGetUrl(key: string, expiresIn = 3600) {
 export function foodImageKey(userId: string, foodLogId: string, ext = "jpg") {
   return `food/${userId}/${foodLogId}.${ext}`;
 }
+
+export function exerciseImageKey(userId: string, exerciseLogId: string, ext = "jpg") {
+  return `exercise/${userId}/${exerciseLogId}.${ext}`;
+}

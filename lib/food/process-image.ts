@@ -10,11 +10,13 @@ const PRESIGN_TTL_SEC = 604800; // 7 days for LINE Flex hero fetch
 
 export async function processFoodImageJob(input: {
   foodLogId: string;
-  lineGroupId: string;
+  lineGroupId?: string | null;
   lineUserId: string;
   imageBytes: Buffer;
   contentType?: string;
+  replyMode?: "group_and_dm" | "dm_only";
 }) {
+  const replyMode = input.replyMode ?? (input.lineGroupId ? "group_and_dm" : "dm_only");
   const db = getDb();
   const log = await db.query.foodLogs.findFirst({
     where: eq(foodLogs.id, input.foodLogId),
@@ -75,23 +77,24 @@ export async function processFoodImageJob(input: {
       imageUrl,
     });
 
-    // Full result → 1:1 owner; short ack → group
     try {
       await pushMessage(input.lineUserId, [flex]);
     } catch (e) {
       console.error("food dm push failed", e instanceof Error ? e.message : e);
     }
 
-    await pushMessage(input.lineGroupId, [
-      {
-        type: "text",
-        text: [
-          `บันทึกมื้อแล้ว (~${Math.round(parsed.estimated_calories)} kcal โดยประมาณ)`,
-          "รายละเอียดส่งในแชทส่วนตัวกับบอทแล้ว",
-          `แก้ค่า: ${editUrl}`,
-        ].join("\n"),
-      },
-    ]);
+    if (replyMode === "group_and_dm" && input.lineGroupId) {
+      await pushMessage(input.lineGroupId, [
+        {
+          type: "text",
+          text: [
+            `บันทึกมื้อแล้ว (~${Math.round(parsed.estimated_calories)} kcal โดยประมาณ)`,
+            "รายละเอียดส่งในแชทส่วนตัวกับบอทแล้ว",
+            `แก้ค่า: ${editUrl}`,
+          ].join("\n"),
+        },
+      ]);
+    }
 
     await db.insert(notificationLogs).values({
       userId: log.userId,
@@ -100,18 +103,21 @@ export async function processFoodImageJob(input: {
       payload: {
         foodLogId: log.id,
         calories: parsed.estimated_calories,
-        channel: "line_1to1",
+        channel: replyMode === "dm_only" ? "line_1to1" : "line_1to1",
+        replyMode,
       },
       status: "sent",
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "analysis failed";
-    await pushMessage(input.lineGroupId, [
-      {
-        type: "text",
-        text: `วิเคราะห์รูปไม่สำเร็จ: ${msg}\nลองส่งรูปใหม่หรือแก้ด้วยมือทีหลังได้`,
-      },
-    ]);
+    if (replyMode === "group_and_dm" && input.lineGroupId) {
+      await pushMessage(input.lineGroupId, [
+        {
+          type: "text",
+          text: `วิเคราะห์รูปไม่สำเร็จ: ${msg}\nลองส่งรูปใหม่หรือแก้ด้วยมือทีหลังได้`,
+        },
+      ]);
+    }
     try {
       await pushMessage(input.lineUserId, [
         {
@@ -126,7 +132,7 @@ export async function processFoodImageJob(input: {
       userId: log.userId,
       groupId: log.groupId,
       type: "food_analyzed",
-      payload: { foodLogId: log.id, error: msg, channel: "group" },
+      payload: { foodLogId: log.id, error: msg, channel: replyMode },
       status: "failed",
     });
   }

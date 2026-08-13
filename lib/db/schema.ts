@@ -237,3 +237,39 @@ export const subscriptions = pgTable(
   },
   (t) => [uniqueIndex("subscriptions_group_uidx").on(t.groupId)],
 );
+
+export const exerciseLogs = pgTable(
+  "exercise_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id").references(() => lineGroups.id),
+    source: text("source").notNull().default("line_image_dm"),
+    imageR2Key: text("image_r2_key"),
+    activityType: text("activity_type"),
+    activityName: text("activity_name"),
+    durationMin: numeric("duration_min", { precision: 7, scale: 2 }),
+    distanceKm: numeric("distance_km", { precision: 7, scale: 2 }),
+    caloriesBurned: numeric("calories_burned", { precision: 7, scale: 2 }),
+    aiRawResponse: jsonb("ai_raw_response"),
+    isConfirmed: boolean("is_confirmed").default(false).notNull(),
+    loggedAt: timestamp("logged_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedByUserId: uuid("deleted_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+  },
+  (t) => [index("exercise_logs_user_logged_idx").on(t.userId, t.loggedAt)],
+);
+
+export const userImageIntents = pgTable("user_image_intents", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  intent: text("intent").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});

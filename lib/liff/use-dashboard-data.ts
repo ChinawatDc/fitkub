@@ -7,6 +7,9 @@ import { useLiff } from "@/lib/line/liff";
 export type DashboardSummary = {
   planDate: string;
   caloriesToday: number;
+  caloriesBurnedToday?: number;
+  caloriesNetToday?: number;
+  caloriesRemaining?: number | null;
   plan: {
     calorieBudget?: string | null;
     tdee?: string | null;
