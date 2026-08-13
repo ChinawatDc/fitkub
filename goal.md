@@ -21,6 +21,7 @@
 | รายการ | ลิงก์ / โน้ต | วันที่ |
 |---|---|---|
 | `npm run build` ผ่าน | local | 2026-08-13 |
+| Cute UI + พ.ศ. + Flex chat | V0.1.x polish (docs/02) | 2026-08-13 |
 | Deploy production URL | _(ใส่หลัง vercel --prod)_ | |
 | E2E กลุ่มทดสอบ | _(ติ๊กใน docs/DEPLOY.md)_ | |
 | Go-live กลุ่มคู่ | | |

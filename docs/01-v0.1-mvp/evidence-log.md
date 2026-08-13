@@ -5,9 +5,9 @@
 ## Deploy
 | รายการ | ค่า | วันที่ |
 |--------|-----|--------|
-| Production URL | https://fitkub.vercel.app | |
-| `/api/health` ok | | |
-| Commit / deploy id | | |
+| Production URL | https://fitkub.vercel.app | 2026-08-13 |
+| `/api/health` ok | _(คนตรวจหลัง promote release/0.1.0 → prod)_ | |
+| Commit / deploy id | `release/0.1.0` บน origin — tag `v0.1.0` หลัง UAT | |
 
 ## E2E
 | รายการ | ลิงก์/โน้ต | วันที่ |

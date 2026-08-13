@@ -17,10 +17,10 @@ export function BottomNav() {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200/80 bg-white/95 backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-40 px-3"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="mx-auto grid h-14 max-w-md grid-cols-4">
+      <div className="mx-auto mb-2 grid h-16 max-w-md grid-cols-4 rounded-3xl border border-emerald-100/80 bg-white/90 shadow-[var(--shadow-soft)] backdrop-blur">
         {items.map(({ href, label, icon: Icon }) => {
           const isActive = pathname === href;
 

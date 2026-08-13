@@ -15,7 +15,9 @@
 | UX-04 | | food list/edit | | | |
 | UX-05 | | weight | | | |
 | UX-06 | | profile | | | |
-| UX-07 | | LINE buttons | | | |
+| UX-07 | A | LINE buttons | Buttons template เรียบ | Flex Message มิ้นต์ | ทำแล้ว — [cute-ui-thai-date-flex.md](./cute-ui-thai-date-flex.md) |
+| UX-08 | A | ทั้งระบบ | วันที่เป็น ISO ค.ศ. | แสดง `dd/mm/yyyy` พ.ศ. | ทำแล้ว — [adr-001](./adr-001-thai-date-iso.md) |
+| UX-09 | B | LIFF/admin | ดู functional เกินไป | soft mint + foam/peach | ทำแล้ว (V0.1.x polish) |
 
 ## Constraints
 - Mobile-first ใน LINE

@@ -3,11 +3,18 @@
 ## Goal
 LIFF + เว็บ admin ใช้ง่ายสวยขึ้นจาก “functional MVP” โดยยัง mobile-first ใน LINE
 
+## Prerequisites (จาก V0.1.x)
+- [cute-ui-thai-date-flex.md](../02-v0.1.x-stabilize/cute-ui-thai-date-flex.md) — โทนน่ารัก, วันที่ พ.ศ., Flex ในแชท
+- [adr-001-thai-date-iso.md](../02-v0.1.x-stabilize/adr-001-thai-date-iso.md) — ISO ใน DB
+
 ## Principles
 - แท็บ / เมนูชัด, `gap-6` ระหว่างบล็อก
 - ค่า AI = ประมาณการชัดเจน + ทางแก้
 - Empty states บอกขั้นตอนถัดไป
 - อย่าใส่การ์ด/สถิติรกใน hero ของแท็บ「วันนี้」
+- น่ารักแบบมิ้นต์ + ครีม/พีชอ่อน (ไม่ copy ชมพู wish-flow ทั้งก้อน)
+- วันที่ที่คนอ่านเป็น `dd/mm/yyyy` พ.ศ.
+- การ์ดในแชทเป็น Flex คู่โทน LIFF
 
 ## Surfaces
 | พื้นที่ | โฟกัส |

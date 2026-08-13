@@ -8,6 +8,7 @@ import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useDashboardSummary } from "@/lib/liff/use-dashboard-data";
 import { useLiff } from "@/lib/line/liff";
+import { isoToThaiDisplay } from "@/lib/thai-date";
 
 export default function LiffDashboardPage() {
   const { ready, error, profile } = useLiff();
@@ -41,9 +42,9 @@ export default function LiffDashboardPage() {
       {loading && !summary ? (
         <p className="text-sm text-stone-500">กำลังโหลดสรุปวันนี้…</p>
       ) : (
-        <Card className="flex flex-col gap-4 border-0 bg-emerald-50">
+        <Card className="anim-in flex flex-col gap-4 border-0 bg-[var(--foam)]">
           <div className="flex flex-col gap-1">
-            <CardTitle>วันนี้ ({summary?.planDate || "—"})</CardTitle>
+            <CardTitle>วันนี้ ({summary?.planDate ? isoToThaiDisplay(summary.planDate) : "—"})</CardTitle>
             <CardDescription>แคลอรี่ที่กินเทียบกับงบประมาณ</CardDescription>
           </div>
           <p className="text-3xl font-semibold text-emerald-950">
@@ -68,7 +69,7 @@ export default function LiffDashboardPage() {
       <div className="flex flex-col gap-3">
         <Link
           href="/liff/food"
-          className="rounded-xl border border-stone-200 bg-white/80 px-4 py-3 text-sm font-medium text-emerald-900"
+          className="rounded-2xl border border-emerald-100/80 bg-white/80 px-4 py-3 text-sm font-medium text-emerald-900"
         >
           ดูอาหารวันนี้ →
         </Link>

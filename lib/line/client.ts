@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { env } from "@/lib/env";
-import { getAppBaseUrl } from "@/lib/utils";
+import type { FlexBubble } from "@/lib/line/flex-messages";
 
 const LINE_API = "https://api-data.line.me/v2/bot";
 const LINE_MSG = "https://api.line.me/v2/bot";
@@ -41,6 +41,11 @@ export type LineUriAction = { type: "uri"; label: string; uri: string };
 export type LineMessage =
   | { type: "text"; text: string }
   | {
+      type: "flex";
+      altText: string;
+      contents: FlexBubble;
+    }
+  | {
       type: "template";
       altText: string;
       template: {
@@ -49,6 +54,14 @@ export type LineMessage =
         actions: LineUriAction[];
       };
     };
+
+export {
+  foodAnalysisFlexMessage,
+  groupReadyButtonsMessage,
+  menuButtonsMessage,
+  verifyButtonsMessage,
+  welcomeMemberButtonsMessage,
+} from "@/lib/line/flex-messages";
 
 export async function replyMessage(replyToken: string, messages: LineMessage[]) {
   return lineFetch("/message/reply", {
@@ -85,57 +98,4 @@ export async function downloadMessageContent(messageId: string): Promise<Buffer>
   }
   const ab = await res.arrayBuffer();
   return Buffer.from(ab);
-}
-
-function buttonsMessage(
-  altText: string,
-  text: string,
-  actions: LineUriAction[],
-): LineMessage {
-  return {
-    type: "template",
-    altText,
-    template: {
-      type: "buttons",
-      text: text.slice(0, 160),
-      actions: actions.slice(0, 4),
-    },
-  };
-}
-
-export function verifyButtonsMessage(text: string, verifyUrl: string): LineMessage {
-  return buttonsMessage("ยืนยันกลุ่ม FitKub", text, [
-    { type: "uri", label: "ยืนยันกลุ่ม", uri: verifyUrl },
-  ]);
-}
-
-export function welcomeMemberButtonsMessage(baseUrl = getAppBaseUrl()): LineMessage {
-  return buttonsMessage(
-    "ตั้งโปรไฟล์ FitKub",
-    "ยินดีต้อนรับ FitKub!\nตั้งโปรไฟล์ของตัวเองเพื่อคำนวณงบแคล (ไม่ต้องยืนยันกลุ่มซ้ำ)",
-    [
-      { type: "uri", label: "ตั้งโปรไฟล์", uri: `${baseUrl}/liff/onboarding` },
-      { type: "uri", label: "เปิดแดชบอร์ด", uri: `${baseUrl}/liff/dashboard` },
-    ],
-  );
-}
-
-export function groupReadyButtonsMessage(baseUrl = getAppBaseUrl()): LineMessage {
-  return buttonsMessage(
-    "กลุ่ม FitKub พร้อมใช้",
-    "กลุ่มพร้อมใช้แล้ว!\nสมาชิกแต่ละคนกดตั้งโปรไฟล์ของตัวเองได้เลย",
-    [
-      { type: "uri", label: "ตั้งโปรไฟล์", uri: `${baseUrl}/liff/onboarding` },
-      { type: "uri", label: "เปิดแดชบอร์ด", uri: `${baseUrl}/liff/dashboard` },
-    ],
-  );
-}
-
-export function menuButtonsMessage(baseUrl = getAppBaseUrl()): LineMessage {
-  return buttonsMessage("เมนู FitKub", "เลือกเมนู FitKub", [
-    { type: "uri", label: "วันนี้", uri: `${baseUrl}/liff/dashboard` },
-    { type: "uri", label: "อาหาร", uri: `${baseUrl}/liff/food` },
-    { type: "uri", label: "น้ำหนัก", uri: `${baseUrl}/liff/weight` },
-    { type: "uri", label: "โปรไฟล์", uri: `${baseUrl}/liff/profile` },
-  ]);
 }

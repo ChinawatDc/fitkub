@@ -1,9 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f3f7f4;
-  --foreground: #14231a;
+  --background: #f4f8f6;
+  --foreground: #1a2e24;
+  --ink: #1a2e24;
   --accent: #047857;
+  --mint: #047857;
+  --foam: #f4faf7;
+  --peach-soft: #fdeee6;
+  --card: rgba(255, 255, 255, 0.9);
+  --shadow-soft: 0 12px 36px rgba(4, 120, 87, 0.08);
 }
 
 @theme inline {
@@ -14,10 +20,25 @@
 
 body {
   background:
-    radial-gradient(1200px 600px at 10% -10%, #d8f3e4 0%, transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, #e8efe6 0%, transparent 50%),
-    var(--background);
-  color: var(--foreground);
-  font-family: var(--font-fitkub-sans), "Segoe UI", sans-serif;
+    radial-gradient(ellipse 1100px 560px at 8% -12%, rgba(16, 185, 129, 0.2), transparent 58%),
+    radial-gradient(ellipse 820px 480px at 96% -4%, rgba(253, 238, 230, 0.88), transparent 55%),
+    linear-gradient(180deg, #ffffff 0%, var(--foam) 50%, var(--peach-soft) 100%);
+  color: var(--ink);
+  font-family: var(--font-fitkub-sans), "Sarabun", sans-serif;
   min-height: 100dvh;
+}
+
+@keyframes float-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.anim-in {
+  animation: float-in 0.55s ease-out both;
 }

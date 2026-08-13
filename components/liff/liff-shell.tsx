@@ -16,7 +16,7 @@ export function LiffShell({ children }: { children: React.ReactNode }) {
   const withNav = showBottomNav(pathname);
 
   return (
-    <div className={cn("mx-auto min-h-dvh max-w-md px-4", withNav ? "pb-24" : "pb-8")}>
+    <div className={cn("mx-auto min-h-dvh max-w-md px-4", withNav ? "pb-28" : "pb-8")}>
       {children}
       {withNav ? <BottomNav /> : null}
     </div>

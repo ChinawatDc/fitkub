@@ -16,13 +16,13 @@ export default function HomePage() {
       <div className="flex flex-col gap-3">
         <Link
           href="/liff/dashboard"
-          className="rounded-xl bg-emerald-700 px-4 py-3 text-center text-white"
+          className="rounded-2xl bg-emerald-700 px-4 py-3 text-center text-white"
         >
           เปิดแอป (LIFF)
         </Link>
         <Link
           href="/dashboard"
-          className="rounded-xl border border-emerald-800/20 px-4 py-3 text-center text-emerald-900"
+          className="rounded-2xl border border-emerald-800/20 px-4 py-3 text-center text-emerald-900"
         >
           Dashboard เว็บ
         </Link>

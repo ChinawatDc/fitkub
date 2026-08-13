@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { useWeightLogs } from "@/lib/liff/use-dashboard-data";
 import { useLiff } from "@/lib/line/liff";
+import { toThaiDisplay } from "@/lib/thai-date";
 
 export default function LiffWeightPage() {
   const { ready, error } = useLiff();
@@ -49,17 +50,17 @@ export default function LiffWeightPage() {
         />
       ) : (
         <>
-          <Card className="flex flex-col gap-2 border-0 bg-emerald-50">
+          <Card className="flex flex-col gap-2 border-0 bg-[var(--foam)]">
             <CardTitle>ล่าสุด</CardTitle>
             <p className="text-3xl font-semibold text-emerald-950">
               {latest ? `${latest.weightKg} kg` : "—"}
             </p>
-            {latest ? <CardDescription>{latest.loggedAt}</CardDescription> : null}
+            {latest ? <CardDescription>{toThaiDisplay(latest.loggedAt)}</CardDescription> : null}
           </Card>
 
           <Card className="flex flex-col gap-3">
             <CardTitle>แนวโน้ม</CardTitle>
-            <div className="flex h-28 items-end gap-1 rounded-xl bg-stone-50 p-3">
+            <div className="flex h-28 items-end gap-1 rounded-2xl bg-[var(--foam)] p-3">
               {chart.map((w) => {
                 const v = Number(w.weightKg);
                 const h = maxW === minW ? 50 : ((v - minW) / (maxW - minW)) * 80 + 10;
@@ -68,7 +69,7 @@ export default function LiffWeightPage() {
                     <div
                       className="w-full rounded-t bg-emerald-600"
                       style={{ height: `${h}%` }}
-                      title={`${w.loggedAt}: ${w.weightKg}`}
+                      title={`${toThaiDisplay(w.loggedAt)}: ${w.weightKg}`}
                     />
                   </div>
                 );
@@ -80,9 +81,9 @@ export default function LiffWeightPage() {
             {items.slice(0, 8).map((w) => (
               <li
                 key={w.loggedAt}
-                className="flex items-center justify-between rounded-xl border border-stone-200 bg-white/80 px-3 py-2.5"
+                className="flex items-center justify-between rounded-2xl border border-emerald-100/80 bg-white/80 px-3 py-2.5"
               >
-                <span>{w.loggedAt}</span>
+                <span>{toThaiDisplay(w.loggedAt)}</span>
                 <span className="font-medium">{w.weightKg} kg</span>
               </li>
             ))}

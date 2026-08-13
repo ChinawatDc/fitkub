@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { analyzeFoodImage } from "@/lib/ai/food-vision";
 import { getDb } from "@/lib/db/client";
 import { foodLogs, notificationLogs } from "@/lib/db/schema";
-import { pushMessage } from "@/lib/line/client";
+import { foodAnalysisFlexMessage, pushMessage } from "@/lib/line/client";
 import { foodImageKey, uploadPrivateObject } from "@/lib/r2/client";
 import { getAppBaseUrl } from "@/lib/utils";
 
@@ -51,21 +51,19 @@ export async function processFoodImageJob(input: {
       .where(eq(foodLogs.id, log.id));
 
     const editUrl = `${getAppBaseUrl()}/liff/food/${log.id}/edit`;
-    const text = [
-      `ประมาณการอาหาร (ยังไม่แม่น 100%)`,
-      `🍽 ${parsed.food_name}`,
-      `มื้อ: ${parsed.meal_type_guess}`,
-      `แคล: ~${parsed.estimated_calories} kcal`,
-      `P ${parsed.protein_g}g / C ${parsed.carbs_g}g / F ${parsed.fat_g}g`,
-      `ความมั่นใจ: ${parsed.confidence}`,
-      parsed.notes ? `หมายเหตุ: ${parsed.notes}` : null,
-      ``,
-      `แก้ค่าได้ที่: ${editUrl}`,
-    ]
-      .filter(Boolean)
-      .join("\n");
-
-    await pushMessage(input.lineUserId, [{ type: "text", text }]);
+    await pushMessage(input.lineUserId, [
+      foodAnalysisFlexMessage({
+        foodName: parsed.food_name,
+        mealType: parsed.meal_type_guess,
+        calories: parsed.estimated_calories,
+        proteinG: parsed.protein_g,
+        carbsG: parsed.carbs_g,
+        fatG: parsed.fat_g,
+        confidence: parsed.confidence,
+        notes: parsed.notes,
+        editUrl,
+      }),
+    ]);
     await db.insert(notificationLogs).values({
       userId: log.userId,
       groupId: log.groupId,

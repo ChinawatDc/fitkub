@@ -9,6 +9,7 @@
 ## In scope
 - Vision prompt จากที่ user แก้บ่อย
 - LIFF UX backlog เล็ก
+- Soft UI น่ารัก + วันที่ พ.ศ. + Flex ในแชท (ดู [cute-ui-thai-date-flex.md](./cute-ui-thai-date-flex.md))
 - บันทึก/ตัดสินใจ webhook timeout → queue หรือยัง
 
 ## Out of scope
@@ -21,6 +22,8 @@
 | [vision-prompt-tuning.md](./vision-prompt-tuning.md) | วิธีเก็บข้อมูลแก้ + ปรับ prompt |
 | [liff-ux-backlog.md](./liff-ux-backlog.md) | รายการ UX ที่ยังไม่บล็อก G1 |
 | [webhook-timeout-notes.md](./webhook-timeout-notes.md) | เกณฑ์ขึ้น queue ใน V0.2 |
+| [cute-ui-thai-date-flex.md](./cute-ui-thai-date-flex.md) | UI น่ารัก, วันที่ พ.ศ., Flex แชท |
+| [adr-001-thai-date-iso.md](./adr-001-thai-date-iso.md) | ISO ใน DB / พ.ศ. เฉพาะ UI |
 
 ## Acceptance
 - [ ] P0 จาก known-issues ปิด

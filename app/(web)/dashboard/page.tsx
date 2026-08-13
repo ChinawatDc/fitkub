@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { fetchAuthed, isLineTokenExpiredPayload } from "@/lib/liff/fetch-authed";
 import { useLiff } from "@/lib/line/liff";
+import { isoToThaiDisplay, toThaiDisplay } from "@/lib/thai-date";
 
 type Overview = {
   groupsTotal: number;
@@ -167,14 +168,14 @@ export default function AdminDashboardPage() {
           FitKub Admin
         </h1>
         <p className="text-sm text-stone-600">
-          {profile?.displayName} · {overview?.planDate ?? "—"}
+          {profile?.displayName} · {overview?.planDate ? isoToThaiDisplay(overview.planDate) : "—"}
         </p>
       </header>
 
       {loadError && <Alert variant="error">{loadError}</Alert>}
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="flex flex-col gap-1 border-0 bg-emerald-50">
+        <Card className="flex flex-col gap-1 border-0 bg-[var(--foam)]">
           <CardDescription>กลุ่มทั้งหมด</CardDescription>
           <p className="text-2xl font-semibold">{overview?.groupsTotal ?? "—"}</p>
         </Card>
@@ -217,7 +218,7 @@ export default function AdminDashboardPage() {
           {groups.map((g) => (
             <li
               key={g.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 px-3 py-2.5"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-100/80 px-3 py-2.5"
             >
               <div className="flex flex-col gap-0.5">
                 <span className="font-medium">{g.groupName || g.lineGroupId}</span>
@@ -236,7 +237,7 @@ export default function AdminDashboardPage() {
           {users.map((u) => (
             <li
               key={u.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 px-3 py-2.5"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-100/80 px-3 py-2.5"
             >
               <div className="flex flex-col gap-0.5">
                 <span className="font-medium">{u.displayName || u.lineUserId}</span>
@@ -258,12 +259,13 @@ export default function AdminDashboardPage() {
           {foods.map((f) => (
             <li
               key={f.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 px-3 py-2.5"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-100/80 px-3 py-2.5"
             >
               <div className="flex flex-col gap-0.5">
                 <span className="font-medium">{f.foodName || "…"}</span>
                 <span className="text-xs text-stone-500">
                   {f.displayName || "—"} · ~{f.calories ?? "?"} kcal
+                  {f.loggedAt ? ` · ${toThaiDisplay(f.loggedAt)}` : ""}
                 </span>
               </div>
               <Badge variant={f.isConfirmed ? "confirmed" : "estimate"}>

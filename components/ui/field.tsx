@@ -5,7 +5,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={cn(
-        "w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base text-stone-900 outline-none focus:border-emerald-600",
+        "w-full rounded-2xl border border-emerald-200/80 bg-white px-3 py-2.5 text-base text-stone-900 outline-none focus:border-emerald-600",
         className,
       )}
       {...props}
@@ -35,7 +35,7 @@ export function Select({
   return (
     <select
       className={cn(
-        "w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base text-stone-900 outline-none focus:border-emerald-600",
+        "w-full rounded-2xl border border-emerald-200/80 bg-white px-3 py-2.5 text-base text-stone-900 outline-none focus:border-emerald-600",
         className,
       )}
       {...props}

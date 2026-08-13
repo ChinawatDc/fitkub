@@ -1,0 +1,313 @@
+import { getAppBaseUrl } from "@/lib/utils";
+
+const MINT = "#047857";
+const FOAM = "#F4FAF7";
+const INK = "#1A2E24";
+const MUTED = "#57534E";
+const WHITE = "#FFFFFF";
+const PEACH = "#FDEEE6";
+const PEACH_INK = "#9A3412";
+
+type FlexUriAction = { type: "uri"; label: string; uri: string };
+
+type FlexText = {
+  type: "text";
+  text: string;
+  wrap?: boolean;
+  weight?: "regular" | "bold";
+  size?: string;
+  color?: string;
+  align?: string;
+  margin?: string;
+  flex?: number;
+};
+
+type FlexButton = {
+  type: "button";
+  style?: "primary" | "secondary" | "link";
+  color?: string;
+  height?: "sm" | "md";
+  action: FlexUriAction;
+};
+
+type FlexSeparator = { type: "separator"; margin?: string; color?: string };
+
+type FlexBox = {
+  type: "box";
+  layout: "vertical" | "horizontal" | "baseline";
+  contents: FlexComponent[];
+  spacing?: string;
+  paddingAll?: string;
+  paddingTop?: string;
+  paddingBottom?: string;
+  backgroundColor?: string;
+  cornerRadius?: string;
+  margin?: string;
+  flex?: number;
+  justifyContent?: string;
+  alignItems?: string;
+};
+
+type FlexComponent = FlexText | FlexButton | FlexBox | FlexSeparator;
+
+export type FlexBubble = {
+  type: "bubble";
+  size?: "nano" | "micro" | "kilo" | "mega" | "giga";
+  header?: FlexBox;
+  body?: FlexBox;
+  footer?: FlexBox;
+};
+
+export type LineFlexMessage = {
+  type: "flex";
+  altText: string;
+  contents: FlexBubble;
+};
+
+function header(kicker: string, title: string): FlexBox {
+  return {
+    type: "box",
+    layout: "vertical",
+    backgroundColor: MINT,
+    paddingAll: "20px",
+    spacing: "sm",
+    contents: [
+      { type: "text", text: kicker, color: "#D1FAE5", size: "sm" },
+      {
+        type: "text",
+        text: title,
+        color: WHITE,
+        size: "xl",
+        weight: "bold",
+        wrap: true,
+      },
+    ],
+  };
+}
+
+function bodyText(text: string): FlexBox {
+  return {
+    type: "box",
+    layout: "vertical",
+    backgroundColor: FOAM,
+    paddingAll: "20px",
+    contents: [
+      { type: "text", text, wrap: true, color: INK, size: "sm" },
+    ],
+  };
+}
+
+function footerButtons(actions: FlexUriAction[]): FlexBox {
+  return {
+    type: "box",
+    layout: "vertical",
+    spacing: "sm",
+    paddingAll: "16px",
+    paddingTop: "8px",
+    backgroundColor: FOAM,
+    contents: actions.map((action, i) => ({
+      type: "button",
+      style: i === 0 ? "primary" : "secondary",
+      color: i === 0 ? MINT : undefined,
+      height: "sm",
+      action,
+    })),
+  };
+}
+
+function bubble(
+  altText: string,
+  title: string,
+  body: string,
+  actions: FlexUriAction[],
+  kicker = "ฟิตกับ",
+): LineFlexMessage {
+  return {
+    type: "flex",
+    altText,
+    contents: {
+      type: "bubble",
+      size: "mega",
+      header: header(kicker, title),
+      body: bodyText(body),
+      footer: footerButtons(actions),
+    },
+  };
+}
+
+export function verifyButtonsMessage(text: string, verifyUrl: string): LineFlexMessage {
+  return bubble(
+    "ยืนยันกลุ่ม FitKub",
+    "ยืนยันกลุ่ม",
+    text,
+    [{ type: "uri", label: "ยืนยันกลุ่ม", uri: verifyUrl }],
+  );
+}
+
+export function welcomeMemberButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
+  return bubble(
+    "ตั้งโปรไฟล์ FitKub",
+    "ยินดีต้อนรับ",
+    "ยินดีต้อนรับ FitKub!\nตั้งโปรไฟล์ของตัวเองเพื่อคำนวณงบแคล (ไม่ต้องยืนยันกลุ่มซ้ำ)",
+    [
+      { type: "uri", label: "ตั้งโปรไฟล์", uri: `${baseUrl}/liff/onboarding` },
+      { type: "uri", label: "เปิดแดชบอร์ด", uri: `${baseUrl}/liff/dashboard` },
+    ],
+  );
+}
+
+export function groupReadyButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
+  return bubble(
+    "กลุ่ม FitKub พร้อมใช้",
+    "กลุ่มพร้อมใช้แล้ว",
+    "กลุ่มพร้อมใช้แล้ว!\nสมาชิกแต่ละคนกดตั้งโปรไฟล์ของตัวเองได้เลย",
+    [
+      { type: "uri", label: "ตั้งโปรไฟล์", uri: `${baseUrl}/liff/onboarding` },
+      { type: "uri", label: "เปิดแดชบอร์ด", uri: `${baseUrl}/liff/dashboard` },
+    ],
+  );
+}
+
+export function menuButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
+  return bubble("เมนู FitKub", "เลือกเมนู", "เปิดหน้า LIFF ที่ต้องการได้จากปุ่มด้านล่าง", [
+    { type: "uri", label: "วันนี้", uri: `${baseUrl}/liff/dashboard` },
+    { type: "uri", label: "อาหาร", uri: `${baseUrl}/liff/food` },
+    { type: "uri", label: "น้ำหนัก", uri: `${baseUrl}/liff/weight` },
+    { type: "uri", label: "โปรไฟล์", uri: `${baseUrl}/liff/profile` },
+  ]);
+}
+
+const mealLabel: Record<string, string> = {
+  breakfast: "เช้า",
+  lunch: "กลางวัน",
+  dinner: "เย็น",
+  snack: "ของว่าง",
+};
+
+const confidenceLabel: Record<string, string> = {
+  low: "ต่ำ",
+  medium: "ปานกลาง",
+  high: "สูง",
+};
+
+export function foodAnalysisFlexMessage(input: {
+  foodName: string;
+  mealType: string;
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  confidence: string;
+  notes?: string | null;
+  editUrl: string;
+}): LineFlexMessage {
+  const meal = mealLabel[input.mealType] || input.mealType;
+  const conf = confidenceLabel[input.confidence] || input.confidence;
+  const altText = `ประมาณการ: ${input.foodName} ~${input.calories} kcal`;
+
+  const rows: FlexComponent[] = [
+    {
+      type: "text",
+      text: input.foodName,
+      wrap: true,
+      weight: "bold",
+      size: "xl",
+      color: INK,
+    },
+    {
+      type: "text",
+      text: `มื้อ${meal} · ความมั่นใจ ${conf}`,
+      size: "sm",
+      color: MUTED,
+      wrap: true,
+    },
+    {
+      type: "text",
+      text: `~${input.calories} kcal`,
+      size: "xxl",
+      weight: "bold",
+      color: MINT,
+      margin: "md",
+    },
+    {
+      type: "box",
+      layout: "horizontal",
+      margin: "md",
+      spacing: "sm",
+      contents: [
+        macroChip("P", `${input.proteinG}g`),
+        macroChip("C", `${input.carbsG}g`),
+        macroChip("F", `${input.fatG}g`),
+      ],
+    },
+    {
+      type: "box",
+      layout: "vertical",
+      margin: "lg",
+      paddingAll: "10px",
+      backgroundColor: PEACH,
+      cornerRadius: "12px",
+      contents: [
+        {
+          type: "text",
+          text: "ประมาณการ — ยังไม่แม่น 100%",
+          size: "xs",
+          color: PEACH_INK,
+          weight: "bold",
+        },
+      ],
+    },
+  ];
+
+  if (input.notes) {
+    rows.push({
+      type: "text",
+      text: input.notes,
+      wrap: true,
+      size: "xs",
+      color: MUTED,
+      margin: "md",
+    });
+  }
+
+  return {
+    type: "flex",
+    altText,
+    contents: {
+      type: "bubble",
+      size: "mega",
+      header: header("ฟิตกับ", "ผลวิเคราะห์อาหาร"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: FOAM,
+        paddingAll: "20px",
+        contents: rows,
+      },
+      footer: footerButtons([{ type: "uri", label: "แก้ไขค่า", uri: input.editUrl }]),
+    },
+  };
+}
+
+function macroChip(label: string, value: string): FlexBox {
+  return {
+    type: "box",
+    layout: "vertical",
+    flex: 1,
+    backgroundColor: WHITE,
+    cornerRadius: "12px",
+    paddingAll: "8px",
+    alignItems: "center",
+    contents: [
+      { type: "text", text: label, size: "xs", color: MUTED, align: "center" },
+      {
+        type: "text",
+        text: value,
+        size: "sm",
+        weight: "bold",
+        color: INK,
+        align: "center",
+      },
+    ],
+  };
+}

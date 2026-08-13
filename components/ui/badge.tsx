@@ -14,7 +14,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium",
+        "inline-flex items-center rounded-xl px-2.5 py-0.5 text-xs font-medium",
         variant === "default" && "bg-emerald-100 text-emerald-900",
         variant === "estimate" && "bg-amber-100 text-amber-900",
         variant === "confirmed" && "bg-emerald-100 text-emerald-800",

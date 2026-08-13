@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/field";
 import { Progress } from "@/components/ui/progress";
+import { ThaiDatePicker } from "@/components/ui/thai-date-picker";
 import { fetchAuthed } from "@/lib/liff/fetch-authed";
 import { useLiff } from "@/lib/line/liff";
+import { isoToThaiDisplay } from "@/lib/thai-date";
 
 const activityLabel: Record<string, string> = {
   sedentary: "นั่งทำงานเป็นหลัก",
@@ -156,10 +158,10 @@ export default function OnboardingPage() {
         <div className="flex flex-col gap-4">
           <div>
             <Label>วันเกิด</Label>
-            <Input
-              type="date"
+            <ThaiDatePicker
               value={form.birthDate}
-              onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
+              onChange={(iso) => setForm({ ...form, birthDate: iso || emptyForm.birthDate })}
+              placeholder="เลือกวันเกิด (วว/ดด/พ.ศ.)"
             />
           </div>
           <div>
@@ -212,10 +214,10 @@ export default function OnboardingPage() {
           </div>
           <div>
             <Label>วันเป้าหมาย (ถ้ามี)</Label>
-            <Input
-              type="date"
+            <ThaiDatePicker
               value={form.targetDate}
-              onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
+              onChange={(iso) => setForm({ ...form, targetDate: iso })}
+              placeholder="เลือกวันเป้าหมาย (วว/ดด/พ.ศ.)"
             />
           </div>
           <div>
@@ -245,8 +247,9 @@ export default function OnboardingPage() {
             <li>
               น้ำหนัก {form.currentWeightKg} → เป้า {form.targetWeightKg} kg
             </li>
+            <li>วันเกิด: {isoToThaiDisplay(form.birthDate)}</li>
             <li>กิจกรรม: {activityLabel[form.activityLevel] || form.activityLevel}</li>
-            {form.targetDate ? <li>วันเป้าหมาย: {form.targetDate}</li> : null}
+            {form.targetDate ? <li>วันเป้าหมาย: {isoToThaiDisplay(form.targetDate)}</li> : null}
           </ul>
         </Card>
       )}

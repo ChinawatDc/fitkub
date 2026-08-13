@@ -15,10 +15,10 @@ LINE webhook ต้องตอบเร็ว Vision ช้าอาจทำ�
 | QStash / similar | เหมาะ Vercel | เพิ่ม vendor |
 | BullMQ + Redis | ควบคุมได้ | ops มากขึ้น |
 
-## Decision (กรอกตอนพร้อม)
-- เลือก: ________
-- เหตุผล: ________
-- เลื่อนไป V0.2 หรือทำใน 0.1.x: ________
-- ADR: คัดลอก [templates/adr.md](../templates/adr.md) ถ้าตัดสินใจแล้ว
+## Decision (2026-08-13)
+- เลือก: **คง sync + ack เร็ว** (`reply` กำลังวิเคราะห์ → `after()` process vision) — **ไม่ขึ้น QStash/BullMQ ใน V0.2**
+- เหตุผล: ยังไม่มีสัญญาณ P0 timeout จาก production; infra queue เพิ่ม ops โดยไม่จำเป็น
+- เลื่อนไป: ทำเมื่อมีสัญญาณใน checklist ด้านบน (หรือ V0.2+ patch)
+- ADR: ไม่จำเป็นจนกว่าจะเปลี่ยนไปใช้ queue
 
-รายละเอียด implement → [03-v0.2-habits-weekly/queue-vision.md](../03-v0.2-habits-weekly/queue-vision.md)
+รายละเอียด implement ถ้ากลับมาทำ → [03-v0.2-habits-weekly/queue-vision.md](../03-v0.2-habits-weekly/queue-vision.md)

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { DM_Sans, Fraunces } from "next/font/google";
+import { Fraunces, Sarabun } from "next/font/google";
 import "./globals.css";
 
-const sans = DM_Sans({
+const sans = Sarabun({
   variable: "--font-fitkub-sans",
-  subsets: ["latin"],
+  subsets: ["latin", "thai"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const display = Fraunces({

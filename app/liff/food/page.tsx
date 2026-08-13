@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useFoodLogs } from "@/lib/liff/use-dashboard-data";
 import { useLiff } from "@/lib/line/liff";
+import { toThaiDisplay } from "@/lib/thai-date";
 
 const mealLabel: Record<string, string> = {
   breakfast: "เช้า",
@@ -58,6 +59,7 @@ export default function LiffFoodPage() {
                   <p className="font-medium text-stone-900">{f.foodName || "กำลังวิเคราะห์…"}</p>
                   <p className="text-xs text-stone-500">
                     {mealLabel[f.mealType || ""] || f.mealType || "—"} · ~{f.calories ?? "?"} kcal
+                    {f.loggedAt ? ` · ${toThaiDisplay(f.loggedAt)}` : ""}
                   </p>
                   <Badge variant={f.isConfirmed ? "confirmed" : "estimate"}>
                     {f.isConfirmed ? "ยืนยันแล้ว" : "ประมาณการ"}
