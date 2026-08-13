@@ -1,0 +1,20 @@
+import { type ButtonHTMLAttributes } from "react";
+import { cn } from "@/lib/utils";
+
+type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "ghost";
+};
+
+export function Button({ className, variant = "primary", ...props }: Props) {
+  return (
+    <button
+      className={cn(
+        "inline-flex w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-medium transition disabled:opacity-50",
+        variant === "primary" && "bg-emerald-700 text-white hover:bg-emerald-800",
+        variant === "ghost" && "bg-transparent text-emerald-800 underline",
+        className,
+      )}
+      {...props}
+    />
+  );
+}

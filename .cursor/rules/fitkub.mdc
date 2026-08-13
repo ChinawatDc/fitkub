@@ -1,0 +1,13 @@
+---
+description: FitKub project rules — always apply when working in this repo
+alwaysApply: true
+---
+
+# FitKub Agent Rules
+
+- อ่าน `AGENTS.md`, `goal.md`, `flow.md`, `docs/FitKub-spec.md` ก่อนลงมือ
+- ทำตาม `flow.md` Implementation Order ทีละขั้น — ห้ามกระโดดไป V0.2/V1 ก่อน G1
+- Stack: Next.js 15 + Drizzle + Postgres + R2 + LINE + Claude Vision — อย่าเปลี่ยนโดยไม่มีเหตุผล
+- บังคับ: LINE signature verify, cron secret, group verify expiry + leave, R2 private
+- ข้อความโภชนาการจาก AI = ประมาณการเสมอ และต้องมีทางแก้ไขผ่าน LIFF
+- จบรอบงาน: อัปเดต checklist ใน `goal.md`

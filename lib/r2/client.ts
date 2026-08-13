@@ -1,0 +1,51 @@
+import {
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { env } from "@/lib/env";
+
+function getR2Client() {
+  return new S3Client({
+    region: "auto",
+    endpoint: `https://${env.r2AccountId}.r2.cloudflarestorage.com`,
+    credentials: {
+      accessKeyId: env.r2AccessKeyId,
+      secretAccessKey: env.r2SecretAccessKey,
+    },
+  });
+}
+
+export async function uploadPrivateObject(
+  key: string,
+  body: Buffer,
+  contentType: string,
+) {
+  const client = getR2Client();
+  await client.send(
+    new PutObjectCommand({
+      Bucket: env.r2BucketName,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+    }),
+  );
+  return key;
+}
+
+export async function getPresignedGetUrl(key: string, expiresIn = 3600) {
+  const client = getR2Client();
+  return getSignedUrl(
+    client,
+    new GetObjectCommand({
+      Bucket: env.r2BucketName,
+      Key: key,
+    }),
+    { expiresIn },
+  );
+}
+
+export function foodImageKey(userId: string, foodLogId: string, ext = "jpg") {
+  return `food/${userId}/${foodLogId}.${ext}`;
+}

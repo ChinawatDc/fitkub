@@ -1,0 +1,63 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { z } from "zod";
+import { env } from "@/lib/env";
+
+export const foodVisionSchema = z.object({
+  food_name: z.string(),
+  meal_type_guess: z.enum(["breakfast", "lunch", "dinner", "snack"]),
+  estimated_calories: z.number(),
+  protein_g: z.number(),
+  carbs_g: z.number(),
+  fat_g: z.number(),
+  confidence: z.enum(["low", "medium", "high"]),
+  notes: z.string(),
+});
+
+export type FoodVisionResult = z.infer<typeof foodVisionSchema>;
+
+const SYSTEM = `You are a nutrition estimator for Thai and international meals.
+Estimate from a food photo. Return JSON only, no markdown.
+Be conservative with portions when unsure. Values are estimates.`;
+
+export async function analyzeFoodImage(
+  imageBytes: Buffer,
+  mediaType: "image/jpeg" | "image/png" | "image/gif" | "image/webp" = "image/jpeg",
+): Promise<{ parsed: FoodVisionResult; raw: unknown }> {
+  const client = new Anthropic({ apiKey: env.anthropicApiKey });
+
+  const response = await client.messages.create({
+    model: "claude-sonnet-4-20250514",
+    max_tokens: 1024,
+    system: SYSTEM,
+    messages: [
+      {
+        role: "user",
+        content: [
+          {
+            type: "image",
+            source: {
+              type: "base64",
+              media_type: mediaType,
+              data: imageBytes.toString("base64"),
+            },
+          },
+          {
+            type: "text",
+            text: `Estimate nutrition for this meal. Respond with JSON only:
+{"food_name":"string","meal_type_guess":"breakfast|lunch|dinner|snack","estimated_calories":number,"protein_g":number,"carbs_g":number,"fat_g":number,"confidence":"low|medium|high","notes":"string"}`,
+          },
+        ],
+      },
+    ],
+  });
+
+  const textBlock = response.content.find((c) => c.type === "text");
+  const text = textBlock && textBlock.type === "text" ? textBlock.text : "";
+  const jsonMatch = text.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    throw new Error("Vision response had no JSON");
+  }
+  const raw = JSON.parse(jsonMatch[0]) as unknown;
+  const parsed = foodVisionSchema.parse(raw);
+  return { parsed, raw };
+}

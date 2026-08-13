@@ -1,0 +1,267 @@
+import { and, eq, lt } from "drizzle-orm";
+import { after } from "next/server";
+import { getDb } from "@/lib/db/client";
+import { foodLogs, lineGroups } from "@/lib/db/schema";
+import { processFoodImageJob } from "@/lib/food/process-image";
+import {
+  downloadMessageContent,
+  getGroupSummary,
+  leaveGroup,
+  pushMessage,
+  replyMessage,
+  verifyButtonsMessage,
+} from "@/lib/line/client";
+import { sumCaloriesToday, upsertWeight } from "@/lib/nutrition/plans";
+import { upsertUserByLineId } from "@/lib/users";
+import { getAppBaseUrl } from "@/lib/utils";
+import { dailyPlans, userProfiles } from "@/lib/db/schema";
+import { bangkokDateString } from "@/lib/utils";
+
+type LineEvent = {
+  type: string;
+  replyToken?: string;
+  source?: { type?: string; userId?: string; groupId?: string; roomId?: string };
+  message?: { type?: string; id?: string; text?: string };
+  timestamp?: number;
+};
+
+export async function handleLineEvents(events: LineEvent[]) {
+  for (const event of events) {
+    try {
+      await handleOne(event);
+    } catch (e) {
+      console.error("LINE event error", event.type, e instanceof Error ? e.message : e);
+    }
+  }
+}
+
+async function handleOne(event: LineEvent) {
+  if (event.type === "join") {
+    await handleJoin(event);
+    return;
+  }
+  if (event.type === "leave") {
+    await handleLeave(event);
+    return;
+  }
+  if (event.type === "message" && event.message?.type === "image") {
+    await handleImage(event);
+    return;
+  }
+  if (event.type === "message" && event.message?.type === "text") {
+    await handleText(event);
+  }
+}
+
+async function handleJoin(event: LineEvent) {
+  const groupId = event.source?.groupId;
+  if (!groupId) return;
+  const db = getDb();
+
+  let groupName: string | null = null;
+  try {
+    const summary = await getGroupSummary(groupId);
+    groupName = summary.groupName;
+  } catch {
+    /* ignore */
+  }
+
+  const expires = new Date(Date.now() + 15 * 60 * 1000);
+  const existing = await db.query.lineGroups.findFirst({
+    where: eq(lineGroups.lineGroupId, groupId),
+  });
+
+  let dbGroupId: string;
+  if (existing) {
+    const [updated] = await db
+      .update(lineGroups)
+      .set({
+        status: "pending_verification",
+        groupName,
+        invitedByLineUserId: event.source?.userId ?? null,
+        verificationExpiresAt: expires,
+        verifiedAt: null,
+      })
+      .where(eq(lineGroups.id, existing.id))
+      .returning();
+    dbGroupId = updated.id;
+  } else {
+    const [created] = await db
+      .insert(lineGroups)
+      .values({
+        lineGroupId: groupId,
+        groupName,
+        status: "pending_verification",
+        invitedByLineUserId: event.source?.userId ?? null,
+        verificationExpiresAt: expires,
+      })
+      .returning();
+    dbGroupId = created.id;
+  }
+
+  const verifyUrl = `${getAppBaseUrl()}/liff/verify?group_id=${dbGroupId}`;
+  const msg = verifyButtonsMessage(
+    "สวัสดีจาก FitKub!\nกรุณายืนยันกลุ่มภายใน 15 นาที มิฉะนั้นบอทจะออกจากกลุ่มอัตโนมัติ",
+    verifyUrl,
+  );
+  if (event.replyToken) {
+    await replyMessage(event.replyToken, [msg]);
+  } else {
+    await pushMessage(groupId, [msg]);
+  }
+}
+
+async function handleLeave(event: LineEvent) {
+  const groupId = event.source?.groupId;
+  if (!groupId) return;
+  const db = getDb();
+  await db
+    .update(lineGroups)
+    .set({ status: "left" })
+    .where(eq(lineGroups.lineGroupId, groupId));
+}
+
+async function requireActiveGroup(lineGroupId: string) {
+  const db = getDb();
+  const group = await db.query.lineGroups.findFirst({
+    where: eq(lineGroups.lineGroupId, lineGroupId),
+  });
+  if (!group || group.status !== "active") return null;
+  return group;
+}
+
+async function handleImage(event: LineEvent) {
+  const lineGroupId = event.source?.groupId;
+  const lineUserId = event.source?.userId;
+  const messageId = event.message?.id;
+  const replyToken = event.replyToken;
+  if (!lineGroupId || !lineUserId || !messageId) return;
+
+  const group = await requireActiveGroup(lineGroupId);
+  if (!group) {
+    if (replyToken) {
+      await replyMessage(replyToken, [
+        { type: "text", text: "กลุ่มนี้ยังไม่ยืนยัน หรือบอทไม่พร้อมรับรูป" },
+      ]);
+    }
+    return;
+  }
+
+  if (replyToken) {
+    await replyMessage(replyToken, [
+      { type: "text", text: "กำลังวิเคราะห์รูปอาหาร ประมาณการแคลอรี่สักครู่…" },
+    ]);
+  }
+
+  const user = await upsertUserByLineId({ lineUserId });
+  const db = getDb();
+  const [log] = await db
+    .insert(foodLogs)
+    .values({
+      userId: user.id,
+      groupId: group.id,
+      source: "line_image",
+    })
+    .returning();
+
+  const bytes = await downloadMessageContent(messageId);
+
+  after(async () => {
+    await processFoodImageJob({
+      foodLogId: log.id,
+      lineUserId,
+      imageBytes: bytes,
+    });
+  });
+}
+
+async function handleText(event: LineEvent) {
+  const text = (event.message?.text || "").trim();
+  const lineGroupId = event.source?.groupId;
+  const lineUserId = event.source?.userId;
+  const replyToken = event.replyToken;
+  if (!lineUserId || !replyToken) return;
+
+  if (lineGroupId) {
+    const group = await requireActiveGroup(lineGroupId);
+    if (!group) {
+      await replyMessage(replyToken, [
+        { type: "text", text: "กลุ่มยังไม่ active — กดยืนยันผ่านลิงก์ LIFF ก่อน" },
+      ]);
+      return;
+    }
+  }
+
+  const user = await upsertUserByLineId({ lineUserId });
+  const weightMatch = text.match(/^\/น้ำหนัก\s+(\d+(?:\.\d+)?)\s*$/);
+  if (weightMatch) {
+    const kg = Number(weightMatch[1]);
+    await upsertWeight(user.id, kg);
+    await replyMessage(replyToken, [
+      { type: "text", text: `บันทึกน้ำหนัก ${kg} kg แล้ว ✅` },
+    ]);
+    return;
+  }
+
+  if (text === "/สรุปวันนี้") {
+    const calories = await sumCaloriesToday(user.id);
+    const db = getDb();
+    const plan = await db.query.dailyPlans.findFirst({
+      where: and(eq(dailyPlans.userId, user.id), eq(dailyPlans.planDate, bangkokDateString())),
+    });
+    const profile = await db.query.userProfiles.findFirst({
+      where: eq(userProfiles.userId, user.id),
+    });
+    const budget = plan?.calorieBudget || "—";
+    await replyMessage(replyToken, [
+      {
+        type: "text",
+        text: [
+          `สรุปวันนี้`,
+          `กินไปแล้ว ~${Math.round(calories)} kcal`,
+          `งบ: ${budget} kcal`,
+          profile?.onboardingCompleted ? "" : "(ยังไม่ onboard — งบอาจยังไม่มี)",
+          `ดูรายละเอียด: ${getAppBaseUrl()}/liff/dashboard`,
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      },
+    ]);
+    return;
+  }
+
+  if (text.startsWith("/")) {
+    await replyMessage(replyToken, [
+      {
+        type: "text",
+        text: "คำสั่งที่ใช้ได้:\n/น้ำหนัก 65.5\n/สรุปวันนี้",
+      },
+    ]);
+  }
+}
+
+export async function expireUnverifiedGroups() {
+  const db = getDb();
+  const now = new Date();
+  const expired = await db.query.lineGroups.findMany({
+    where: and(
+      eq(lineGroups.status, "pending_verification"),
+      lt(lineGroups.verificationExpiresAt, now),
+    ),
+  });
+
+  let left = 0;
+  for (const g of expired) {
+    try {
+      await leaveGroup(g.lineGroupId);
+    } catch (e) {
+      console.error("leaveGroup failed", g.lineGroupId, e);
+    }
+    await db
+      .update(lineGroups)
+      .set({ status: "rejected" })
+      .where(eq(lineGroups.id, g.id));
+    left += 1;
+  }
+  return { expired: expired.length, left };
+}

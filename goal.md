@@ -1,0 +1,40 @@
+# FitKub — Goal
+
+## Focus
+สร้าง MVP ที่**ใช้จริงกับคู่รัก 2 คน** ผ่าน LINE Group + LIFF โดยไม่ต้องแก้ด้วยมือจากฝั่ง dev ต่อเนื่องอย่างน้อย 2 สัปดาห์
+
+## Current Target: G1 — V0.1.0 MVP
+
+### Done when
+- [x] Phase 0: repo + env + DB schema (Drizzle) + LINE/R2/Anthropic skeleton (deploy ตาม `docs/DEPLOY.md`)
+- [x] LINE webhook: `join` → pending verify + ลิงก์ LIFF; หมดเวลา → leave อัตโนมัติ
+- [x] กลุ่ม `active` รับรูปอาหาร → R2 → Claude vision → reply สรุปแคล (+ ลิงก์แก้ไข)
+- [x] คำสั่งข้อความ: `/น้ำหนัก <kg>`, `/สรุปวันนี้`
+- [x] LIFF onboarding: โปรไฟล์ + เป้าหมาย → `onboarding_completed`
+- [x] TDEE (Mifflin-St Jeor) + calorie budget + daily plan generator
+- [x] Cron เช้า: push แผน 1:1 (มี `CRON_SECRET`)
+- [x] Dashboard พื้นฐาน: กราฟน้ำหนัก, food log ย้อนหลัง, แก้ไขค่า AI
+- [x] Security checklist จาก spec §9 ผ่านขั้นต่ำในโค้ด (signature, cron secret, R2 private, verify expiry)
+- [ ] ใช้จริง 2 คน ≥ 2 สัปดาห์โดยไม่ต้อง manual fix (Evidence ด้านล่าง) — **ทำหลัง deploy + e2e ตาม docs/DEPLOY.md**
+
+### Evidence
+| รายการ | ลิงก์ / โน้ต | วันที่ |
+|---|---|---|
+| `npm run build` ผ่าน | local | 2026-08-13 |
+| Deploy production URL | _(ใส่หลัง vercel --prod)_ | |
+| E2E กลุ่มทดสอบ | _(ติ๊กใน docs/DEPLOY.md)_ | |
+| Go-live กลุ่มคู่ | | |
+
+## Out of Scope for G1
+- Habit tracking (น้ำ/นอน/ออกกำลัง) — V0.2
+- Weekly summary, queue infra เต็มรูป — V0.2
+- Multi-tenant จริงจัง, billing, Sentry, wearable, i18n — V1+
+- Mobile app แยกจาก LIFF
+
+## Blocked
+| Blocker | ต้องการอะไร | Owner |
+|---|---|---|
+| ยังไม่ได้ deploy จริง | Neon / R2 / LINE / Anthropic / Vercel env จากผู้ใช้ | human |
+
+## Next after G1
+V0.2.0 — เสถียรจาก feedback จริง, ปรับ vision prompt จากที่ user แก้, habit evening ping, weekly summary, retry/queue ถ้า webhook timeout เป็นปัญหาจริง
