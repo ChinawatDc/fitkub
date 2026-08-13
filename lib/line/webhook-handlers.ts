@@ -32,7 +32,7 @@ import {
   getOrCreateTodayPlanForUser,
   toDailyPlanFlex,
 } from "@/lib/nutrition/plans";
-import { entitlementBlockReason, listActiveGroupsForUser } from "@/lib/tenant";
+import { entitlementBlockReason, exerciseUploadBlockReason, listActiveGroupsForUser } from "@/lib/tenant";
 import { upsertUserByLineId } from "@/lib/users";
 import { getAppBaseUrl } from "@/lib/utils";
 import { captureException } from "@/lib/sentry";
@@ -273,6 +273,13 @@ async function handleImage(event: LineEvent) {
 
   const intent = await consumeImageIntent(user.id);
   if (intent === "exercise") {
+    const exerciseBlocked = exerciseUploadBlockReason(group);
+    if (exerciseBlocked) {
+      if (replyToken) {
+        await replyMessage(replyToken, [{ type: "text", text: exerciseBlocked }]);
+      }
+      return;
+    }
     if (replyToken) {
       await replyMessage(replyToken, [
         { type: "text", text: "กำลังอ่านค่าออกกำลังจากรูป… ส่งผลในแชทนี้" },
@@ -379,6 +386,15 @@ async function handleText(event: LineEvent) {
   const user = await upsertUserByLineId({ lineUserId });
 
   if (text === "/ออกกำลังรูป") {
+    const groups = await listActiveGroupsForUser(user.id);
+    const g = groups[0];
+    if (g) {
+      const exerciseBlocked = exerciseUploadBlockReason(g);
+      if (exerciseBlocked) {
+        await replyMessage(replyToken, [{ type: "text", text: exerciseBlocked }]);
+        return;
+      }
+    }
     await setImageIntent(user.id, "exercise");
     await replyMessage(replyToken, [
       {

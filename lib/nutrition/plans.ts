@@ -16,6 +16,7 @@ import { pushMessage } from "@/lib/line/client";
 import { getNotificationPrefs } from "@/lib/notifications/prefs";
 import { buildSuggestedPlan } from "@/lib/nutrition/plan-engine";
 import { generateDailyMenuWithLlm } from "@/lib/ai/daily-menu";
+import { canUseAiMenu, primaryActiveGroupForUser } from "@/lib/tenant";
 import {
   ActivityLevel,
   CalorieGoalPresetId,
@@ -107,18 +108,25 @@ export async function generateDailyPlanForUser(
     exerciseTypes: (profile.exerciseTypes as ExerciseType[] | null) || null,
   });
 
-  const llm = await generateDailyMenuWithLlm({
-    calorieBudget: budget,
-    activityLevel: activity,
-    eatingStyle: (profile.eatingStyle as EatingStyle | null) || null,
-    ifProtocol: (profile.ifProtocol as IfProtocol | null) || null,
-    ifWindowStart: hhmmFromTime(profile.ifWindowStart),
-    allergies: profile.allergies || [],
-    dietaryPreferences: profile.dietaryPreferences || [],
-    fallback: template,
-  });
-  const payload = llm.payload;
-  const aiRawResponse = llm.raw;
+  const group = await primaryActiveGroupForUser(userId);
+  const allowLlm = group ? canUseAiMenu(group) : false;
+
+  let payload = template;
+  let aiRawResponse: unknown = { source: "template", reason: allowLlm ? null : "plan_gate" };
+  if (allowLlm) {
+    const llm = await generateDailyMenuWithLlm({
+      calorieBudget: budget,
+      activityLevel: activity,
+      eatingStyle: (profile.eatingStyle as EatingStyle | null) || null,
+      ifProtocol: (profile.ifProtocol as IfProtocol | null) || null,
+      ifWindowStart: hhmmFromTime(profile.ifWindowStart),
+      allergies: profile.allergies || [],
+      dietaryPreferences: profile.dietaryPreferences || [],
+      fallback: template,
+    });
+    payload = llm.payload;
+    aiRawResponse = llm.raw;
+  }
 
   const displayName = user.displayName || "คุณ";
   const summaryText = buildDailyPlanSummary({

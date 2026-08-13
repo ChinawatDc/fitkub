@@ -2,8 +2,56 @@ import { and, count, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { groupMembers, lineGroups } from "@/lib/db/schema";
 
-export const FREE_MEMBER_LIMIT = 2;
-export const PRO_MEMBER_LIMIT = 20;
+export const PLAN_IDS = ["free", "go", "plus", "pro"] as const;
+export type PlanId = (typeof PLAN_IDS)[number];
+
+export type FeatureAccess = boolean | "trial";
+
+export type PlanFeatures = {
+  members: number;
+  pdf: FeatureAccess;
+  exerciseUpload: FeatureAccess;
+  aiMenu: FeatureAccess;
+  labelTh: string;
+};
+
+export const PLAN_FEATURES: Record<PlanId, PlanFeatures> = {
+  free: {
+    members: 2,
+    pdf: false,
+    exerciseUpload: "trial",
+    aiMenu: "trial",
+    labelTh: "Free",
+  },
+  go: {
+    members: 4,
+    pdf: true,
+    exerciseUpload: "trial",
+    aiMenu: "trial",
+    labelTh: "Go",
+  },
+  plus: {
+    members: 10,
+    pdf: true,
+    exerciseUpload: true,
+    aiMenu: true,
+    labelTh: "Plus",
+  },
+  pro: {
+    members: 20,
+    pdf: true,
+    exerciseUpload: true,
+    aiMenu: true,
+    labelTh: "Pro",
+  },
+};
+
+export const TRIAL_DAYS = 7;
+
+/** @deprecated use PLAN_FEATURES.free.members */
+export const FREE_MEMBER_LIMIT = PLAN_FEATURES.free.members;
+/** @deprecated use PLAN_FEATURES.pro.members */
+export const PRO_MEMBER_LIMIT = PLAN_FEATURES.pro.members;
 
 export class TenantError extends Error {
   status: number;
@@ -11,6 +59,75 @@ export class TenantError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+export function normalizePlan(plan: string | null | undefined): PlanId {
+  if (plan === "go" || plan === "plus" || plan === "pro") return plan;
+  return "free";
+}
+
+export function planFeatures(plan: string | null | undefined): PlanFeatures {
+  return PLAN_FEATURES[normalizePlan(plan)];
+}
+
+export function memberLimitForPlan(plan: string | null | undefined) {
+  return planFeatures(plan).members;
+}
+
+type GroupLike = {
+  plan: string;
+  verifiedAt?: Date | null;
+  createdAt?: Date | null;
+};
+
+export function trialAnchorDate(group: GroupLike): Date {
+  return group.verifiedAt ?? group.createdAt ?? new Date(0);
+}
+
+export function trialEndsAt(group: GroupLike): Date {
+  const start = trialAnchorDate(group);
+  return new Date(start.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+}
+
+export function isWithinTrial(group: GroupLike, now = new Date()): boolean {
+  return now.getTime() < trialEndsAt(group).getTime();
+}
+
+function resolveAccess(access: FeatureAccess, group: GroupLike, now = new Date()): boolean {
+  if (access === true) return true;
+  if (access === false) return false;
+  return isWithinTrial(group, now);
+}
+
+export function canExportPdf(group: GroupLike, now = new Date()): boolean {
+  return resolveAccess(planFeatures(group.plan).pdf, group, now);
+}
+
+export function canUseExerciseUpload(group: GroupLike, now = new Date()): boolean {
+  return resolveAccess(planFeatures(group.plan).exerciseUpload, group, now);
+}
+
+export function canUseAiMenu(group: GroupLike, now = new Date()): boolean {
+  return resolveAccess(planFeatures(group.plan).aiMenu, group, now);
+}
+
+export function exerciseUploadBlockReason(group: GroupLike): string | null {
+  if (canUseExerciseUpload(group)) return null;
+  const plan = normalizePlan(group.plan);
+  if (planFeatures(plan).exerciseUpload === "trial") {
+    return "หมดช่วงทดลอง 7 วันสำหรับอัปโหลดออกกำลัง — อัปเกรด Plus/Pro ที่หน้าสมาชิกภาพ";
+  }
+  return "แผนนี้ยังไม่อนุญาตอัปโหลดออกกำลัง — ดูหน้าสมาชิกภาพ";
+}
+
+export function aiMenuBlockReason(group: GroupLike): string | null {
+  if (canUseAiMenu(group)) return null;
+  return null; // soft: fall back to template, no hard block
+}
+
+export function pdfBlockReason(group: GroupLike): string | null {
+  if (canExportPdf(group)) return null;
+  return "แผน Free ยังไม่มีรายงาน PDF — อัปเกรด Go ขึ้นไปที่หน้าสมาชิกภาพ";
 }
 
 export async function assertGroupMember(userId: string, groupId: string) {
@@ -37,10 +154,6 @@ export async function getGroupWithMemberCount(groupId: string) {
   return { group, memberCount: Number(value || 0) };
 }
 
-export function memberLimitForPlan(plan: string | null | undefined) {
-  return plan === "pro" ? PRO_MEMBER_LIMIT : FREE_MEMBER_LIMIT;
-}
-
 /** Returns null if OK, or Thai message if blocked. */
 export async function entitlementBlockReason(groupId: string): Promise<string | null> {
   const info = await getGroupWithMemberCount(groupId);
@@ -60,11 +173,20 @@ export async function listActiveGroupsForUser(userId: string) {
       lineGroupId: lineGroups.lineGroupId,
       groupName: lineGroups.groupName,
       status: lineGroups.status,
+      plan: lineGroups.plan,
+      verifiedAt: lineGroups.verifiedAt,
+      createdAt: lineGroups.createdAt,
+      planPeriodEnd: lineGroups.planPeriodEnd,
     })
     .from(groupMembers)
     .innerJoin(lineGroups, eq(groupMembers.groupId, lineGroups.id))
     .where(and(eq(groupMembers.userId, userId), eq(lineGroups.status, "active")));
   return memberships;
+}
+
+export async function primaryActiveGroupForUser(userId: string) {
+  const groups = await listActiveGroupsForUser(userId);
+  return groups[0] ?? null;
 }
 
 export async function assertCanAddMember(groupId: string) {

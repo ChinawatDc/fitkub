@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { exerciseLogs } from "@/lib/db/schema";
 import { processExerciseImageJob } from "@/lib/exercise/process-image";
 import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
-import { entitlementBlockReason, listActiveGroupsForUser } from "@/lib/tenant";
+import { entitlementBlockReason, exerciseUploadBlockReason, listActiveGroupsForUser } from "@/lib/tenant";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -34,6 +34,10 @@ export async function POST(req: Request) {
     const blocked = await entitlementBlockReason(group.groupId);
     if (blocked) {
       return NextResponse.json({ error: blocked }, { status: 403 });
+    }
+    const exerciseBlocked = exerciseUploadBlockReason(group);
+    if (exerciseBlocked) {
+      return NextResponse.json({ error: exerciseBlocked }, { status: 403 });
     }
 
     const db = getDb();

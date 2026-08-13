@@ -233,10 +233,10 @@ export default function LiffProfilePage() {
       {completed ? (
         <Card className="overflow-hidden border-0 bg-emerald-900 p-0 text-white">
           <div className="px-5 py-6">
-            <p className="text-xs tracking-[0.16em] text-emerald-100/80">FITKUB PRO</p>
-            <CardTitle className="mt-2 text-white">ปลดล็อกสำหรับคู่ที่จริงจัง</CardTitle>
+            <p className="text-xs tracking-[0.16em] text-emerald-100/80">สมาชิกภาพ</p>
+            <CardTitle className="mt-2 text-white">แพ็กเกจ Free / Go / Plus / Pro</CardTitle>
             <CardDescription className="mt-2 text-emerald-50/85">
-              รายงานและสิทธิ์เพิ่มสำหรับกลุ่มที่ต้องการใช้ต่อเนื่อง
+              โอนเงินแจ้งแอดมินเพื่ออัปเกรด — สมาชิก PDF และ AI ตามแพ็ก
             </CardDescription>
             <Link
               href="/liff/billing"

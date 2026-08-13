@@ -27,6 +27,7 @@ type GroupItem = {
   groupName: string | null;
   status: string;
   plan?: string;
+  planPeriodEnd?: string | null;
   lineGroupId: string;
   verificationExpiresAt: string | null;
   verifiedAt: string | null;
@@ -219,7 +220,7 @@ export default function LiffAdminPage() {
     }
   }
 
-  async function setGroupPlan(groupId: string, plan: "free" | "pro") {
+  async function setGroupPlan(groupId: string, plan: "free" | "go" | "plus" | "pro") {
     setBusy(true);
     try {
       const res = await fetchAuthed(
@@ -488,17 +489,24 @@ export default function LiffAdminPage() {
                       </div>
                       {statusBadge(g.status)}
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="text-xs text-stone-500">ตั้งแผน</label>
+                      <select
+                        className="rounded-lg border border-stone-200 bg-white px-2 py-1 text-xs"
                         disabled={busy}
-                        className="text-xs text-emerald-800 underline"
-                        onClick={() =>
-                          void setGroupPlan(g.id, g.plan === "pro" ? "free" : "pro")
+                        value={g.plan || "free"}
+                        onChange={(e) =>
+                          void setGroupPlan(
+                            g.id,
+                            e.target.value as "free" | "go" | "plus" | "pro",
+                          )
                         }
                       >
-                        {g.plan === "pro" ? "→ free" : "→ pro"}
-                      </button>
+                        <option value="free">free</option>
+                        <option value="go">go</option>
+                        <option value="plus">plus</option>
+                        <option value="pro">pro</option>
+                      </select>
                       <button
                         type="button"
                         disabled={busy}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useEffect, useState } from "react";
+import { Check } from "lucide-react";
 import { PageHeader } from "@/components/liff/page-header";
 import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { Alert } from "@/components/ui/alert";
@@ -500,13 +501,13 @@ export default function OnboardingPage() {
                   key={o.id}
                   type="button"
                   onClick={() => toggleExerciseType(o.id)}
-                  className={`rounded-2xl border px-4 py-3 text-left text-sm ${
+                  className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-3 text-left text-sm ${
                     on
                       ? "border-emerald-500 bg-emerald-50"
                       : "border-emerald-100/80 bg-white/80"
                   }`}
                 >
-                  {on ? "✓ " : ""}
+                  {on ? <Check className="size-4 shrink-0 text-emerald-800" aria-hidden /> : null}
                   {o.labelTh}
                 </button>
               );

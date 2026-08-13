@@ -7,6 +7,7 @@ import { bangkokGeneratedLabel, renderMonthlyPdfBuffer } from "@/lib/export/rend
 import type { MonthlyReportLocale } from "@/lib/export/monthly-pdf";
 import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
 import { getPresignedGetUrl, uploadPrivateObject } from "@/lib/r2/client";
+import { pdfBlockReason, primaryActiveGroupForUser } from "@/lib/tenant";
 import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
 
 export const runtime = "nodejs";
@@ -14,6 +15,17 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   try {
     const { user } = await requireLineUser(req);
+    const group = await primaryActiveGroupForUser(user.id);
+    if (!group) {
+      return NextResponse.json(
+        { error: "ยังไม่มีกลุ่ม active — ยืนยันกลุ่มก่อนขอรายงาน" },
+        { status: 400 },
+      );
+    }
+    const pdfBlocked = pdfBlockReason(group);
+    if (pdfBlocked) {
+      return NextResponse.json({ error: pdfBlocked }, { status: 403 });
+    }
     const body = (await req.json()) as {
       year?: number;
       month?: number;

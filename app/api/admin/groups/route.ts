@@ -28,6 +28,7 @@ export async function GET(req: Request) {
       groupName: g.groupName,
       status: g.status,
       plan: g.plan,
+      planPeriodEnd: g.planPeriodEnd,
       verifiedAt: g.verifiedAt,
       verificationExpiresAt: g.verificationExpiresAt,
       createdAt: g.createdAt,
@@ -43,15 +44,35 @@ export async function PATCH(req: Request) {
     throw r;
   }
 
-  const body = (await req.json()) as { groupId?: string; plan?: string };
-  if (!body.groupId || !body.plan || !["free", "pro"].includes(body.plan)) {
-    return NextResponse.json({ error: "groupId and plan=free|pro required" }, { status: 400 });
+  const body = (await req.json()) as {
+    groupId?: string;
+    plan?: string;
+    planPeriodEnd?: string | null;
+  };
+  if (!body.groupId || !body.plan || !["free", "go", "plus", "pro"].includes(body.plan)) {
+    return NextResponse.json(
+      { error: "groupId and plan=free|go|plus|pro required" },
+      { status: 400 },
+    );
+  }
+
+  let periodEnd: Date | null | undefined = undefined;
+  if (body.planPeriodEnd === null) periodEnd = null;
+  else if (typeof body.planPeriodEnd === "string" && body.planPeriodEnd) {
+    const d = new Date(body.planPeriodEnd);
+    if (Number.isNaN(d.getTime())) {
+      return NextResponse.json({ error: "invalid planPeriodEnd" }, { status: 400 });
+    }
+    periodEnd = d;
   }
 
   const db = getDb();
   const [updated] = await db
     .update(lineGroups)
-    .set({ plan: body.plan })
+    .set({
+      plan: body.plan,
+      ...(periodEnd !== undefined ? { planPeriodEnd: periodEnd } : {}),
+    })
     .where(eq(lineGroups.id, body.groupId))
     .returning();
 

@@ -68,9 +68,9 @@ export function parseHabitCommand(text: string): {
 }
 
 export function habitConfirmText(habitType: HabitType, value: number, note?: string) {
-  if (habitType === "water") return `บันทึกน้ำ ${value} แก้วแล้ว ✅`;
-  if (habitType === "sleep") return `บันทึกนอน ${value} ชม. แล้ว ✅`;
-  return `บันทึกออกกำลัง ${value} นาที${note ? ` (${note})` : ""} แล้ว ✅`;
+  if (habitType === "water") return `บันทึกน้ำ ${value} แก้วแล้ว`;
+  if (habitType === "sleep") return `บันทึกนอน ${value} ชม. แล้ว`;
+  return `บันทึกออกกำลัง ${value} นาที${note ? ` (${note})` : ""} แล้ว`;
 }
 
 export async function sendHabitEveningPings() {
