@@ -13,7 +13,9 @@ export async function processExerciseImageJob(input: {
   lineUserId: string;
   imageBytes: Buffer;
   contentType?: string;
+  notifyLine?: boolean;
 }) {
+  const notifyLine = input.notifyLine !== false;
   const db = getDb();
   const log = await db.query.exerciseLogs.findFirst({
     where: eq(exerciseLogs.id, input.exerciseLogId),
@@ -56,19 +58,21 @@ export async function processExerciseImageJob(input: {
       })
       .where(eq(exerciseLogs.id, log.id));
 
-    const flex = exerciseAnalysisFlexMessage({
-      activityName: parsed.activity_name,
-      activityType: parsed.activity_type,
-      durationMin: parsed.duration_min,
-      distanceKm: parsed.distance_km,
-      caloriesBurned: parsed.calories_burned,
-      confidence: parsed.confidence,
-      notes: parsed.notes,
-      editUrl,
-      imageUrl,
-    });
+    if (notifyLine) {
+      const flex = exerciseAnalysisFlexMessage({
+        activityName: parsed.activity_name,
+        activityType: parsed.activity_type,
+        durationMin: parsed.duration_min,
+        distanceKm: parsed.distance_km,
+        caloriesBurned: parsed.calories_burned,
+        confidence: parsed.confidence,
+        notes: parsed.notes,
+        editUrl,
+        imageUrl,
+      });
+      await pushMessage(input.lineUserId, [flex]);
+    }
 
-    await pushMessage(input.lineUserId, [flex]);
     await db.insert(notificationLogs).values({
       userId: log.userId,
       groupId: log.groupId,
@@ -76,18 +80,20 @@ export async function processExerciseImageJob(input: {
       payload: {
         exerciseLogId: log.id,
         caloriesBurned: parsed.calories_burned,
-        channel: "line_1to1",
+        channel: notifyLine ? "line_1to1" : "liff_upload",
       },
       status: "sent",
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "analysis failed";
-    try {
-      await pushMessage(input.lineUserId, [
-        { type: "text", text: `วิเคราะห์รูปออกกำลังไม่สำเร็จ: ${msg}` },
-      ]);
-    } catch {
-      /* ignore */
+    if (notifyLine) {
+      try {
+        await pushMessage(input.lineUserId, [
+          { type: "text", text: `วิเคราะห์รูปออกกำลังไม่สำเร็จ: ${msg}` },
+        ]);
+      } catch {
+        /* ignore */
+      }
     }
     await db.insert(notificationLogs).values({
       userId: log.userId,
@@ -96,5 +102,6 @@ export async function processExerciseImageJob(input: {
       payload: { exerciseLogId: log.id, error: msg },
       status: "failed",
     });
+    throw e;
   }
 }

@@ -128,35 +128,34 @@ export function useWeightLogs() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const reload = useCallback(async () => {
     if (!ready) return;
-    let cancelled = false;
-    async function load() {
-      setLoading(true);
-      try {
-        const res = await fetchAuthed(
-          "/api/weight-logs",
-          { headers: authHeaders() },
-          authHeaders,
-          reLogin,
-        );
-        if (!res) return;
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "load failed");
-        if (!cancelled) setItems(data.items || []);
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "load failed");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+    setLoading(true);
+    try {
+      const res = await fetchAuthed(
+        "/api/weight-logs",
+        { headers: authHeaders() },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "load failed");
+      setItems(data.items || []);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "load failed");
+    } finally {
+      setLoading(false);
     }
-    void load();
-    return () => {
-      cancelled = true;
-    };
   }, [ready, authHeaders, reLogin]);
 
-  return { items, error, loading };
+  useEffect(() => {
+    if (!ready) return;
+    void reload();
+  }, [ready, reload]);
+
+  return { items, error, loading, reload };
 }
 
 export function useProfile() {

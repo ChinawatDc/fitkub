@@ -209,15 +209,6 @@ async function handleFollow(event: LineEvent) {
   }
 }
 
-async function requireActiveGroup(lineGroupId: string) {
-  const db = getDb();
-  const group = await db.query.lineGroups.findFirst({
-    where: eq(lineGroups.lineGroupId, lineGroupId),
-  });
-  if (!group || group.status !== "active") return null;
-  return group;
-}
-
 async function handleImage(event: LineEvent) {
   const lineGroupId = event.source?.groupId;
   const lineUserId = event.source?.userId;
@@ -229,65 +220,14 @@ async function handleImage(event: LineEvent) {
   const db = getDb();
 
   if (lineGroupId) {
-    const group = await requireActiveGroup(lineGroupId);
-    if (!group) {
-      if (replyToken) {
-        await replyMessage(replyToken, [
-          { type: "text", text: "กลุ่มนี้ยังไม่ยืนยัน หรือบอทไม่พร้อมรับรูป" },
-        ]);
-      }
-      return;
-    }
-
-    const blocked = await entitlementBlockReason(group.id);
-    if (blocked) {
-      if (replyToken) {
-        await replyMessage(replyToken, [{ type: "text", text: blocked }]);
-      }
-      return;
-    }
-
     if (replyToken) {
       await replyMessage(replyToken, [
         {
           type: "text",
-          text: "กำลังวิเคราะห์รูป… รายละเอียดจะส่งในแชทส่วนตัวกับบอท",
+          text: "ส่งรูปอาหารหรือออกกำลังในแชทส่วนตัวกับบอทนะ — กลุ่มนี้ใช้แค่ยืนยันและชวนแอดเพื่อน",
         },
       ]);
     }
-
-    const [log] = await db
-      .insert(foodLogs)
-      .values({
-        userId: user.id,
-        groupId: group.id,
-        source: "line_image",
-      })
-      .returning();
-
-    after(async () => {
-      try {
-        const bytes = await downloadMessageContent(messageId);
-        await processFoodImageJob({
-          foodLogId: log.id,
-          lineGroupId,
-          lineUserId,
-          imageBytes: bytes,
-          replyMode: "group_and_dm",
-        });
-        await trackEvent("food_logged", { userId: user.id, groupId: group.id });
-      } catch (e) {
-        console.error("food image after() failed", e instanceof Error ? e.message : e);
-        await captureException(e, { route: "line.image.after" });
-        try {
-          await pushMessage(lineGroupId, [
-            { type: "text", text: "วิเคราะห์รูปไม่สำเร็จ — ลองส่งรูปใหม่อีกครั้ง" },
-          ]);
-        } catch {
-          /* ignore */
-        }
-      }
-    });
     return;
   }
 
@@ -419,22 +359,21 @@ async function handleText(event: LineEvent) {
 
   const isDm = !lineGroupId;
 
-  if (text === "/เมนู" || text === "/ช่วยเหลือ") {
-    await replyMessage(replyToken, [menuQuickReplyMessage()]);
-    return;
-  }
-
-  if (lineGroupId) {
-    const group = await requireActiveGroup(lineGroupId);
-    if (!group) {
+  if (!isDm) {
+    if (text.startsWith("/")) {
       await replyMessage(replyToken, [
         {
           type: "text",
-          text: "กลุ่มยังไม่ active — กดยืนยันผ่านลิงก์ LIFF ก่อน หรือพิมพ์ /เมนู",
+          text: "คำสั่งและบันทึกใช้ในแชทส่วนตัวกับบอทเท่านั้น — เพิ่มเพื่อน FitKub แล้วพิมพ์ /เมนู ที่นั่น",
         },
       ]);
-      return;
     }
+    return;
+  }
+
+  if (text === "/เมนู" || text === "/ช่วยเหลือ") {
+    await replyMessage(replyToken, [menuQuickReplyMessage()]);
+    return;
   }
 
   const user = await upsertUserByLineId({ lineUserId });
@@ -446,8 +385,8 @@ async function handleText(event: LineEvent) {
         type: "text",
         text: [
           "โหมดออกกำลังเปิด 15 นาที",
-          "ส่งรูปหน้าจอเครื่องวิ่ง / นาฬิกา / แอป ในแชทส่วนตัวกับบอทได้เลย",
-          "(ในกลุ่มยังรับเฉพาะรูปอาหาร)",
+          "ส่งรูปหน้าจอเครื่องวิ่ง / นาฬิกา / แอป ในแชทนี้ได้เลย",
+          `หรืออัปโหลดในแอป: ${getAppBaseUrl()}/liff/exercise`,
         ].join("\n"),
       },
     ]);
@@ -546,23 +485,18 @@ async function handleText(event: LineEvent) {
           "/ออกกำลัง 30",
           "/ออกกำลังรูป",
           "/สรุปวันนี้",
-          isDm ? "" : "(แนะนำตั้งโปรไฟล์และดูแผนในแชทส่วนตัวกับบอท)",
-        ]
-          .filter(Boolean)
-          .join("\n"),
+        ].join("\n"),
       },
     ]);
     return;
   }
 
-  if (isDm) {
-    const db = getDb();
-    const profile = await db.query.userProfiles.findFirst({
-      where: eq(userProfiles.userId, user.id),
-    });
-    if (!profile?.onboardingCompleted) {
-      await replyMessage(replyToken, [dmOnboardingButtonsMessage()]);
-    }
+  const db = getDb();
+  const profile = await db.query.userProfiles.findFirst({
+    where: eq(userProfiles.userId, user.id),
+  });
+  if (!profile?.onboardingCompleted) {
+    await replyMessage(replyToken, [dmOnboardingButtonsMessage()]);
   }
 }
 

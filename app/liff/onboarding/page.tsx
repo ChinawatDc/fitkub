@@ -169,12 +169,12 @@ export default function OnboardingPage() {
   function syncPresetFromTargets(nextCurrent: string, nextTarget: string) {
     const c = Number(nextCurrent);
     const t = Number(nextTarget);
-    if (!c || !t) return;
     setForm((f) => ({
       ...f,
       currentWeightKg: nextCurrent,
       targetWeightKg: nextTarget,
-      calorieGoalPreset: defaultCalorieGoalPreset(c, t),
+      calorieGoalPreset:
+        c > 0 && t > 0 ? defaultCalorieGoalPreset(c, t) : f.calorieGoalPreset,
     }));
   }
 

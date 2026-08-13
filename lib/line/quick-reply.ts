@@ -19,8 +19,8 @@ export function menuQuickReplyMessage(baseUrl = getAppBaseUrl()): LineTextWithQu
     type: "text",
     text: [
       "เลือกเมนู FitKub",
-      "ส่งรูปอาหารได้ทั้งกลุ่มและแชทส่วนตัว",
-      "ออกกำลัง: พิมพ์ /ออกกำลังรูป แล้วส่งรูปหน้าจอ",
+      "ส่งรูปอาหารในแชทส่วนตัว",
+      "ออกกำลัง: /ออกกำลังรูป หรืออัปโหลดในแอป",
     ].join("\n"),
     quickReply: {
       items: [
@@ -39,6 +39,10 @@ export function menuQuickReplyMessage(baseUrl = getAppBaseUrl()): LineTextWithQu
         {
           type: "action",
           action: { type: "uri", label: "ออกกำลัง", uri: `${baseUrl}/liff/exercise` },
+        },
+        {
+          type: "action",
+          action: { type: "uri", label: "น้ำหนัก", uri: `${baseUrl}/liff/weight` },
         },
         {
           type: "action",

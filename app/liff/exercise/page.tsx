@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/liff/empty-state";
 import { DataLoading, LiffInitLoading } from "@/components/liff/page-loading";
 import { PageHeader } from "@/components/liff/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { fetchAuthed } from "@/lib/liff/fetch-authed";
 import { useLiff } from "@/lib/line/liff";
@@ -23,38 +25,69 @@ type ExerciseItem = {
 };
 
 export default function LiffExercisePage() {
+  const router = useRouter();
   const { ready, error, authHeaders, reLogin } = useLiff();
   const [items, setItems] = useState<ExerciseItem[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetchAuthed(
+        "/api/exercise-logs?days=14",
+        { headers: authHeaders() },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "load failed");
+      setItems(data.items || []);
+      setLoadError(null);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "load failed");
+    } finally {
+      setLoading(false);
+    }
+  }, [authHeaders, reLogin]);
 
   useEffect(() => {
     if (!ready) return;
-    let cancelled = false;
-    async function load() {
-      setLoading(true);
-      try {
-        const res = await fetchAuthed(
-          "/api/exercise-logs?days=14",
-          { headers: authHeaders() },
-          authHeaders,
-          reLogin,
-        );
-        if (!res) return;
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "load failed");
-        if (!cancelled) setItems(data.items || []);
-      } catch (e) {
-        if (!cancelled) setLoadError(e instanceof Error ? e.message : "load failed");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
     void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [ready, authHeaders, reLogin]);
+  }, [ready, load]);
+
+  async function onFileChange(file: File | null) {
+    if (!file) return;
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetchAuthed(
+        "/api/exercise-logs/upload",
+        { method: "POST", headers: authHeaders(), body },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "อัปโหลดไม่สำเร็จ");
+      if (data.id) {
+        router.push(`/liff/exercise/${data.id}/edit`);
+        return;
+      }
+      await load();
+    } catch (e) {
+      setUploadError(e instanceof Error ? e.message : "อัปโหลดไม่สำเร็จ");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
 
   if (error) {
     return (
@@ -75,8 +108,26 @@ export default function LiffExercisePage() {
     <main className="flex flex-col gap-6 py-6">
       <PageHeader
         title="ออกกำลัง"
-        subtitle="พิมพ์ /ออกกำลังรูป ในแชท OA แล้วส่งรูปหน้าจอ"
+        subtitle="อัปโหลดรูปจอเครื่อง / นาฬิกา หรือส่งในแชทส่วนตัว"
       />
+
+      <Card className="flex flex-col gap-3">
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => void onFileChange(e.target.files?.[0] ?? null)}
+        />
+        <Button
+          type="button"
+          disabled={uploading}
+          onClick={() => fileRef.current?.click()}
+        >
+          {uploading ? "กำลังวิเคราะห์รูป…" : "อัปโหลดรูปออกกำลัง"}
+        </Button>
+        {uploadError && <Alert variant="error">{uploadError}</Alert>}
+      </Card>
 
       {loadError && <Alert variant="error">{loadError}</Alert>}
       {loading && items.length === 0 ? <DataLoading label="กำลังโหลด…" /> : null}
@@ -84,7 +135,7 @@ export default function LiffExercisePage() {
       {items.length === 0 && !loading ? (
         <EmptyState
           title="ยังไม่มีบันทึกออกกำลัง"
-          description="ในแชทส่วนตัวกับบอท: พิมพ์ /ออกกำลังรูป แล้วส่งรูปจอเครื่องหรือแอป"
+          description="กดอัปโหลดรูปด้านบน หรือในแชทส่วนตัวพิมพ์ /ออกกำลังรูป แล้วส่งรูปจอ"
         />
       ) : (
         <ul className="flex flex-col gap-3">
