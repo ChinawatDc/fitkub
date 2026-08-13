@@ -2,6 +2,7 @@ import { and, eq, gte, lte } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { habitLogs, notificationLogs, userProfiles, users } from "@/lib/db/schema";
 import { pushMessage } from "@/lib/line/client";
+import { getNotificationPrefs } from "@/lib/notifications/prefs";
 import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
 
 export type HabitType = "water" | "sleep" | "workout";
@@ -74,6 +75,12 @@ export async function sendHabitEveningPings() {
   const base = getAppBaseUrl();
 
   for (const p of profiles) {
+    const prefs = await getNotificationPrefs(p.userId);
+    if (!prefs.habitPingEnabled || !p.habitPingEnabled) {
+      results.push({ userId: p.userId, ok: true, error: "skipped_prefs" });
+      continue;
+    }
+
     const user = await db.query.users.findFirst({ where: eq(users.id, p.userId) });
     if (!user) continue;
 

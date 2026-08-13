@@ -11,7 +11,9 @@ import {
   weightLogs,
 } from "@/lib/db/schema";
 import { pushMessage } from "@/lib/line/client";
+import { getNotificationPrefs } from "@/lib/notifications/prefs";
 import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
+import { trackEvent } from "@/lib/analytics";
 
 function addDaysIso(iso: string, days: number) {
   const d = new Date(`${iso}T12:00:00+07:00`);
@@ -42,6 +44,11 @@ export async function generateAndPushWeeklySummaryForUser(userId: string, force 
     where: eq(userProfiles.userId, userId),
   });
   if (!user || !profile?.onboardingCompleted) return null;
+
+  const prefs = await getNotificationPrefs(userId);
+  if (!prefs.weeklySummaryEnabled) {
+    return { skipped: true as const, reason: "prefs_disabled" };
+  }
 
   const { weekStart, weekEnd } = bangkokWeekBounds();
   if (!force) {
@@ -159,6 +166,7 @@ export async function generateAndPushWeeklySummaryForUser(userId: string, force 
       payload: { weekStart, weekEnd },
       status: "sent",
     });
+    await trackEvent("weekly_summary_sent", { userId });
   } catch (e) {
     await db.insert(notificationLogs).values({
       userId,

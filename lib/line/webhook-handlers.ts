@@ -19,8 +19,11 @@ import {
   welcomeMemberButtonsMessage,
 } from "@/lib/line/client";
 import { sumCaloriesToday, upsertWeight } from "@/lib/nutrition/plans";
+import { entitlementBlockReason } from "@/lib/tenant";
 import { upsertUserByLineId } from "@/lib/users";
 import { bangkokDateString, getAppBaseUrl } from "@/lib/utils";
+import { captureException } from "@/lib/sentry";
+import { trackEvent } from "@/lib/analytics";
 
 type LineEvent = {
   type: string;
@@ -37,6 +40,7 @@ export async function handleLineEvents(events: LineEvent[]) {
       await handleOne(event);
     } catch (e) {
       console.error("LINE event error", event.type, e instanceof Error ? e.message : e);
+      await captureException(e, { route: `line.event.${event.type}` });
     }
   }
 }
@@ -196,6 +200,14 @@ async function handleImage(event: LineEvent) {
     return;
   }
 
+  const blocked = await entitlementBlockReason(group.id);
+  if (blocked) {
+    if (replyToken) {
+      await replyMessage(replyToken, [{ type: "text", text: blocked }]);
+    }
+    return;
+  }
+
   if (replyToken) {
     await replyMessage(replyToken, [
       { type: "text", text: "กำลังวิเคราะห์รูปอาหาร ประมาณการแคลอรี่สักครู่…" },
@@ -221,6 +233,7 @@ async function handleImage(event: LineEvent) {
       lineUserId,
       imageBytes: bytes,
     });
+    await trackEvent("food_logged", { userId: user.id, groupId: group.id });
   });
 }
 

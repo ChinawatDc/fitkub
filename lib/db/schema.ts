@@ -28,6 +28,7 @@ export const lineGroups = pgTable(
     lineGroupId: text("line_group_id").notNull().unique(),
     groupName: text("group_name"),
     status: text("status").notNull().default("pending_verification"),
+    plan: text("plan").notNull().default("free"),
     invitedByLineUserId: text("invited_by_line_user_id"),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     verificationExpiresAt: timestamp("verification_expires_at", { withTimezone: true }),
@@ -179,4 +180,28 @@ export const weeklySummaries = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex("weekly_summaries_user_week_uidx").on(t.userId, t.weekStart)],
+);
+
+export const notificationPreferences = pgTable("notification_preferences", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  dailyPlanEnabled: boolean("daily_plan_enabled").default(true).notNull(),
+  habitPingEnabled: boolean("habit_ping_enabled").default(true).notNull(),
+  weeklySummaryEnabled: boolean("weekly_summary_enabled").default(true).notNull(),
+  channel: text("channel").default("line_1to1").notNull(),
+  timezone: text("timezone").default("Asia/Bangkok").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const analyticsEvents = pgTable(
+  "analytics_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    groupId: uuid("group_id").references(() => lineGroups.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("analytics_events_name_created_idx").on(t.name, t.createdAt)],
 );

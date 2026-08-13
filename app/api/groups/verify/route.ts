@@ -1,9 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { trackEvent } from "@/lib/analytics";
 import { getDb } from "@/lib/db/client";
 import { groupMembers, lineGroups } from "@/lib/db/schema";
 import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
 import { groupReadyButtonsMessage, pushMessage } from "@/lib/line/client";
+import { assertCanAddMember, TenantError } from "@/lib/tenant";
 
 export async function POST(req: Request) {
   try {
@@ -45,12 +47,15 @@ export async function POST(req: Request) {
       where: and(eq(groupMembers.groupId, group.id), eq(groupMembers.userId, user.id)),
     });
     if (!existingMember) {
+      await assertCanAddMember(group.id);
       await db.insert(groupMembers).values({
         groupId: group.id,
         userId: user.id,
-        role: "owner",
+        role: wasPending ? "owner" : "member",
       });
     }
+
+    await trackEvent("group_verified", { userId: user.id, groupId: group.id });
 
     if (wasPending) {
       try {
@@ -64,10 +69,14 @@ export async function POST(req: Request) {
       ok: true,
       groupId: group.id,
       status: "active",
+      plan: group.plan,
       userId: user.id,
       onboardingPath: "/liff/onboarding",
     });
   } catch (e) {
+    if (e instanceof TenantError) {
+      return NextResponse.json({ error: e.message }, { status: e.status });
+    }
     if (e instanceof LineAuthError) return lineAuthErrorResponse(e);
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "verify failed" },

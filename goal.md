@@ -47,3 +47,10 @@ V0.2.0 — habit evening ping + weekly summary (คิว vision เลื่อ
 - [x] คำสั่ง /น้ำ /นอน /ออกกำลัง
 - [x] LIFF โปรไฟล์ดู habit + ปิด/เปิด ping
 - [ ] Human: migrate Neon + promote uat/prod + tag v0.2.0
+
+## V1.0.0 code checklist
+- [x] Multi-tenant membership + free/pro entitlement (admin manual)
+- [x] Notification preferences + monthly export + Sentry bridge
+- [x] Security review doc + acceptance
+- [ ] Human: migrate `0002_v1_expand`, promote `release/1.0.0` → uat → prod, tag `v1.0.0`
+

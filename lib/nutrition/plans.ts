@@ -13,7 +13,9 @@ import {
   defaultSuggestedMeals,
 } from "@/lib/nutrition/tdee";
 import { pushMessage } from "@/lib/line/client";
+import { getNotificationPrefs } from "@/lib/notifications/prefs";
 import { notificationLogs, users } from "@/lib/db/schema";
+import { trackEvent } from "@/lib/analytics";
 
 export async function generateAndPushDailyPlanForUser(userId: string) {
   const db = getDb();
@@ -22,6 +24,11 @@ export async function generateAndPushDailyPlanForUser(userId: string) {
     where: eq(userProfiles.userId, userId),
   });
   if (!user || !profile?.onboardingCompleted) return null;
+
+  const prefs = await getNotificationPrefs(userId);
+  if (!prefs.dailyPlanEnabled) {
+    return { skipped: true as const, reason: "prefs_disabled" };
+  }
 
   const weight = Number(profile.currentWeightKg || profile.startingWeightKg || 0);
   const height = Number(profile.heightCm || 0);
@@ -79,6 +86,7 @@ export async function generateAndPushDailyPlanForUser(userId: string) {
       payload: { planDate, calorieBudget: budget },
       status: "sent",
     });
+    await trackEvent("daily_plan_sent", { userId });
   } catch (e) {
     await db.insert(notificationLogs).values({
       userId,

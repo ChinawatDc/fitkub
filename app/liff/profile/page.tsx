@@ -40,6 +40,11 @@ export default function LiffProfilePage() {
   const { profile, error: loadError, loading, reload } = useProfile();
   const { summary } = useDashboardSummary();
   const [habits, setHabits] = useState<HabitItem[]>([]);
+  const [prefs, setPrefs] = useState<{
+    dailyPlanEnabled: boolean;
+    habitPingEnabled: boolean;
+    weeklySummaryEnabled: boolean;
+  } | null>(null);
   const [habitBusy, setHabitBusy] = useState(false);
   const [habitMsg, setHabitMsg] = useState<string | null>(null);
 
@@ -47,15 +52,23 @@ export default function LiffProfilePage() {
     if (!ready) return;
     let cancelled = false;
     async function loadHabits() {
-      const res = await fetchAuthed(
-        "/api/habit-logs?days=14",
-        { headers: authHeaders() },
-        authHeaders,
-        reLogin,
-      );
-      if (!res || cancelled) return;
-      const data = await res.json();
-      if (res.ok && !cancelled) setHabits(data.items || []);
+      const [habitRes, prefRes] = await Promise.all([
+        fetchAuthed("/api/habit-logs?days=14", { headers: authHeaders() }, authHeaders, reLogin),
+        fetchAuthed(
+          "/api/notification-prefs",
+          { headers: authHeaders() },
+          authHeaders,
+          reLogin,
+        ),
+      ]);
+      if (habitRes && !cancelled) {
+        const data = await habitRes.json();
+        if (habitRes.ok) setHabits(data.items || []);
+      }
+      if (prefRes && !cancelled) {
+        const data = await prefRes.json();
+        if (prefRes.ok) setPrefs(data.prefs);
+      }
     }
     void loadHabits();
     return () => {
@@ -68,14 +81,13 @@ export default function LiffProfilePage() {
     setHabitBusy(true);
     setHabitMsg(null);
     try {
+      const next = !(profile.habitPingEnabled ?? true);
       const res = await fetchAuthed(
-        "/api/profile",
+        "/api/notification-prefs",
         {
           method: "PUT",
           headers: { ...authHeaders(), "Content-Type": "application/json" },
-          body: JSON.stringify({
-            habitPingEnabled: !(profile.habitPingEnabled ?? true),
-          }),
+          body: JSON.stringify({ habitPingEnabled: next }),
         },
         authHeaders,
         reLogin,
@@ -87,6 +99,58 @@ export default function LiffProfilePage() {
       setHabitMsg("บันทึกการแจ้งเตือนนิสัยแล้ว");
     } catch (e) {
       setHabitMsg(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
+    } finally {
+      setHabitBusy(false);
+    }
+  }
+
+  async function togglePref(key: "dailyPlanEnabled" | "weeklySummaryEnabled", value: boolean) {
+    setHabitBusy(true);
+    setHabitMsg(null);
+    try {
+      const res = await fetchAuthed(
+        "/api/notification-prefs",
+        {
+          method: "PUT",
+          headers: { ...authHeaders(), "Content-Type": "application/json" },
+          body: JSON.stringify({ [key]: value }),
+        },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "save failed");
+      setPrefs(data.prefs);
+      setHabitMsg("บันทึกการแจ้งเตือนแล้ว");
+    } catch (e) {
+      setHabitMsg(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
+    } finally {
+      setHabitBusy(false);
+    }
+  }
+
+  async function exportMonth() {
+    setHabitBusy(true);
+    setHabitMsg(null);
+    try {
+      const res = await fetchAuthed(
+        "/api/export/monthly",
+        {
+          method: "POST",
+          headers: { ...authHeaders(), "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "export failed");
+      if (data.url) window.open(data.url, "_blank");
+      setHabitMsg("สร้างไฟล์สรุปเดือนนี้แล้ว (ลิงก์หมดอายุเร็ว)");
+    } catch (e) {
+      setHabitMsg(e instanceof Error ? e.message : "ส่งออกไม่สำเร็จ");
     } finally {
       setHabitBusy(false);
     }
@@ -108,7 +172,7 @@ export default function LiffProfilePage() {
   }
 
   const completed = Boolean(profile?.onboardingCompleted);
-  const pingOn = profile?.habitPingEnabled ?? true;
+  const pingOn = prefs?.habitPingEnabled ?? profile?.habitPingEnabled ?? true;
 
   return (
     <main className="flex flex-col gap-6 py-6">
@@ -168,10 +232,18 @@ export default function LiffProfilePage() {
 
       {completed ? (
         <Card className="flex flex-col gap-3">
-          <CardTitle>นิสัยตอนเย็น</CardTitle>
-          <CardDescription>
-            ตอบใน LINE: /น้ำ 8 · /นอน 7 · /ออกกำลัง 30
-          </CardDescription>
+          <CardTitle>การแจ้งเตือน</CardTitle>
+          <CardDescription>แผนเช้า · นิสัยเย็น · สรุปสัปดาห์ (1:1)</CardDescription>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={habitBusy}
+            onClick={() =>
+              void togglePref("dailyPlanEnabled", !(prefs?.dailyPlanEnabled ?? true))
+            }
+          >
+            {(prefs?.dailyPlanEnabled ?? true) ? "ปิดแผนเช้า" : "เปิดแผนเช้า"}
+          </Button>
           <Button
             type="button"
             variant="secondary"
@@ -180,6 +252,25 @@ export default function LiffProfilePage() {
           >
             {pingOn ? "ปิด ping เย็น" : "เปิด ping เย็น"}
           </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={habitBusy}
+            onClick={() =>
+              void togglePref("weeklySummaryEnabled", !(prefs?.weeklySummaryEnabled ?? true))
+            }
+          >
+            {(prefs?.weeklySummaryEnabled ?? true) ? "ปิดสรุปสัปดาห์" : "เปิดสรุปสัปดาห์"}
+          </Button>
+        </Card>
+      ) : null}
+
+      {completed ? (
+        <Card className="flex flex-col gap-3">
+          <CardTitle>นิสัยตอนเย็น</CardTitle>
+          <CardDescription>
+            ตอบใน LINE: /น้ำ 8 · /นอน 7 · /ออกกำลัง 30
+          </CardDescription>
           <ul className="flex flex-col gap-2 text-sm">
             {habits.slice(0, 12).map((h) => (
               <li
@@ -197,6 +288,16 @@ export default function LiffProfilePage() {
               <p className="text-stone-500">ยังไม่มีบันทึกนิสัย</p>
             ) : null}
           </ul>
+        </Card>
+      ) : null}
+
+      {completed ? (
+        <Card className="flex flex-col gap-3">
+          <CardTitle>ส่งออกเดือนนี้</CardTitle>
+          <CardDescription>ไฟล์ข้อความสรุปใน R2 (presigned สั้น)</CardDescription>
+          <Button type="button" disabled={habitBusy} onClick={() => void exportMonth()}>
+            ดาวน์โหลดสรุป
+          </Button>
         </Card>
       ) : null}
 

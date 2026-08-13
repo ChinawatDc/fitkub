@@ -23,6 +23,7 @@ type GroupItem = {
   id: string;
   groupName: string | null;
   status: string;
+  plan?: string;
   lineGroupId: string;
   verificationExpiresAt: string | null;
   verifiedAt: string | null;
@@ -126,6 +127,30 @@ export default function AdminDashboardPage() {
       await load();
     } catch (e) {
       setCronMsg(e instanceof Error ? e.message : "failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setGroupPlan(groupId: string, plan: "free" | "pro") {
+    setBusy(true);
+    try {
+      const res = await fetchAuthed(
+        "/api/admin/groups",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: JSON.stringify({ groupId, plan }),
+        },
+        authHeaders,
+        reLogin,
+      );
+      if (!res) return;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "update failed");
+      await load();
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "update failed");
     } finally {
       setBusy(false);
     }
@@ -238,9 +263,23 @@ export default function AdminDashboardPage() {
             >
               <div className="flex flex-col gap-0.5">
                 <span className="font-medium">{g.groupName || g.lineGroupId}</span>
-                <span className="text-xs text-stone-500">{g.lineGroupId}</span>
+                <span className="text-xs text-stone-500">
+                  {g.lineGroupId} · plan {g.plan || "free"}
+                </span>
               </div>
-              {statusBadge(g.status)}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="text-xs text-emerald-800 underline"
+                  onClick={() =>
+                    void setGroupPlan(g.id, g.plan === "pro" ? "free" : "pro")
+                  }
+                >
+                  {g.plan === "pro" ? "→ free" : "→ pro"}
+                </button>
+                {statusBadge(g.status)}
+              </div>
             </li>
           ))}
           {groups.length === 0 && <p className="text-stone-500">ยังไม่มีกลุ่ม</p>}
