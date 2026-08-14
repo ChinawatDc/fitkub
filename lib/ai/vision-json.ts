@@ -1,8 +1,7 @@
 import type { z } from "zod";
 import { getAnthropicClient, getOpenAIClient, resolveLlmProvider } from "@/lib/ai/llm-client";
-import type { VisionMediaType } from "@/lib/image/prepare-for-vision";
 
-export type { VisionMediaType };
+export type VisionMediaType = "image/jpeg" | "image/png" | "image/gif" | "image/webp";
 
 export function parseVisionText<S extends z.ZodType>(
   text: string,

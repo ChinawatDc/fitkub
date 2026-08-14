@@ -10,4 +10,3 @@ process.env.R2_ACCOUNT_ID ||= "acct";
 process.env.R2_ACCESS_KEY_ID ||= "key";
 process.env.R2_SECRET_ACCESS_KEY ||= "secret";
 process.env.R2_BUCKET_NAME ||= "bucket";
-process.env.NODE_ENV ||= "test";
