@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { analyzeFoodImage } from "@/lib/ai/food-vision";
 import { getDb } from "@/lib/db/client";
 import { foodLogs, notificationLogs } from "@/lib/db/schema";
+import { mealTypeFromLocalTime } from "@/lib/food/meal-from-time";
 import { foodAnalysisFlexMessage, pushMessage } from "@/lib/line/client";
 import { foodImageKey, getPresignedGetUrl, uploadPrivateObject } from "@/lib/r2/client";
 import { getAppBaseUrl } from "@/lib/utils";
@@ -52,11 +53,12 @@ export async function processFoodImageJob(input: {
 
   try {
     const { parsed, raw } = await analyzeFoodImage(input.imageBytes, mediaType);
+    const mealType = mealTypeFromLocalTime(log.loggedAt ?? new Date());
     await db
       .update(foodLogs)
       .set({
         foodName: parsed.food_name,
-        mealType: parsed.meal_type_guess,
+        mealType,
         calories: String(parsed.estimated_calories),
         proteinG: String(parsed.protein_g),
         carbsG: String(parsed.carbs_g),
@@ -67,7 +69,7 @@ export async function processFoodImageJob(input: {
 
     const flex = foodAnalysisFlexMessage({
       foodName: parsed.food_name,
-      mealType: parsed.meal_type_guess,
+      mealType,
       calories: parsed.estimated_calories,
       proteinG: parsed.protein_g,
       carbsG: parsed.carbs_g,

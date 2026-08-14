@@ -370,7 +370,10 @@ export function foodAnalysisFlexMessage(input: {
   editUrl: string;
   imageUrl?: string;
 }): LineFlexMessage {
-  const meal = mealLabel[input.mealType] || input.mealType;
+  const meal =
+    input.mealType === "snack"
+      ? "ดึก / ของว่าง"
+      : mealLabel[input.mealType] || input.mealType;
   const conf = confidenceLabel[input.confidence] || input.confidence;
   const altText = `ประมาณการ: ${input.foodName} ~${input.calories} kcal`;
 
