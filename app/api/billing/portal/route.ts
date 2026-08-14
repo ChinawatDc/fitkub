@@ -44,7 +44,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "ไม่ใช่สมาชิกกลุ่ม" }, { status: 403 });
     }
 
-    const stripe = requireStripe();
+    const stripe = await requireStripe();
     const session = await stripe.billingPortal.sessions.create({
       customer: group.stripeCustomerId,
       return_url: `${getAppBaseUrl()}/liff/billing`,

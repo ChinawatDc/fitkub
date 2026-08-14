@@ -16,6 +16,7 @@ import {
   replyMessage,
 } from "@/lib/line/client";
 import { setImageIntent } from "@/lib/line/image-intent";
+import { runAfterJob } from "@/lib/line/after-log";
 import {
   getDayCalorieSummary,
   upsertWeight,
@@ -128,32 +129,35 @@ export async function handleTextCommand(event: LineTextEvent) {
       { type: "text", text: "กำลังสร้างแผนวันนี้… ส่งให้ในแชทนี้สักครู่" },
     ]);
     after(async () => {
-      try {
-        const plan = await getOrCreateTodayPlanForUser(user.id);
-        if (!plan) {
-          await pushMessage(lineUserId, [
-            {
-              type: "text",
-              text: [
-                "สร้างแผนวันนี้ไม่สำเร็จ — ตรวจโปรไฟล์แล้วลอง /แผน อีกครั้ง",
-                `เปิด: ${getAppBaseUrl()}/liff/onboarding`,
-              ].join("\n"),
-            },
-          ]);
-          return;
-        }
-        await pushMessage(lineUserId, [toDailyPlanFlex(plan)]);
-      } catch (e) {
-        console.error("/แผน after() failed", e instanceof Error ? e.message : e);
-        await captureException(e, { route: "line.plan.after" });
+      await runAfterJob("plan", user.id, async () => {
         try {
-          await pushMessage(lineUserId, [
-            { type: "text", text: "สร้างแผนไม่สำเร็จ — ลองพิมพ์ /แผน อีกครั้ง" },
-          ]);
-        } catch {
-          /* ignore */
+          const plan = await getOrCreateTodayPlanForUser(user.id);
+          if (!plan) {
+            await pushMessage(lineUserId, [
+              {
+                type: "text",
+                text: [
+                  "สร้างแผนวันนี้ไม่สำเร็จ — ตรวจโปรไฟล์แล้วลอง /แผน อีกครั้ง",
+                  `เปิด: ${getAppBaseUrl()}/liff/onboarding`,
+                ].join("\n"),
+              },
+            ]);
+            return;
+          }
+          await pushMessage(lineUserId, [toDailyPlanFlex(plan)]);
+        } catch (e) {
+          console.error("/แผน after() failed", e instanceof Error ? e.message : e);
+          await captureException(e, { route: "line.plan.after" });
+          try {
+            await pushMessage(lineUserId, [
+              { type: "text", text: "สร้างแผนไม่สำเร็จ — ลองพิมพ์ /แผน อีกครั้ง" },
+            ]);
+          } catch {
+            /* ignore */
+          }
+          throw e;
         }
-      }
+      });
     });
     return;
   }

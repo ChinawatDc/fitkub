@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { analyzeExerciseImage } from "@/lib/ai/exercise-vision";
 import { getDb } from "@/lib/db/client";
 import { exerciseLogs, notificationLogs } from "@/lib/db/schema";
+import { prepareImageForVision } from "@/lib/image/prepare-for-vision";
 import { exerciseAnalysisFlexMessage, pushMessage } from "@/lib/line/client";
 import { exerciseImageKey, getPresignedGetUrl, uploadPrivateObject } from "@/lib/r2/client";
 import { getAppBaseUrl } from "@/lib/utils";
@@ -23,8 +24,9 @@ export async function processExerciseImageJob(input: {
   });
   if (!log) return;
 
+  const prepared = await prepareImageForVision(input.imageBytes, input.contentType);
   const key = exerciseImageKey(log.userId, log.id, "jpg");
-  await uploadPrivateObject(key, input.imageBytes, input.contentType || "image/jpeg");
+  await uploadPrivateObject(key, prepared.bytes, prepared.contentType);
   await db.update(exerciseLogs).set({ imageR2Key: key }).where(eq(exerciseLogs.id, log.id));
 
   let imageUrl: string | undefined;
@@ -34,19 +36,10 @@ export async function processExerciseImageJob(input: {
     console.error("presign exercise image failed", e instanceof Error ? e.message : e);
   }
 
-  const mediaType =
-    input.contentType === "image/png"
-      ? "image/png"
-      : input.contentType === "image/webp"
-        ? "image/webp"
-        : input.contentType === "image/gif"
-          ? "image/gif"
-          : "image/jpeg";
-
   const editUrl = `${getAppBaseUrl()}/liff/exercise/${log.id}/edit`;
 
   try {
-    const { parsed, raw } = await analyzeExerciseImage(input.imageBytes, mediaType);
+    const { parsed, raw } = await analyzeExerciseImage(prepared.bytes, prepared.contentType);
     await db
       .update(exerciseLogs)
       .set({
