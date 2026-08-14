@@ -20,6 +20,7 @@ import {
   welcomeMemberButtonsMessage,
 } from "@/lib/line/client";
 import { consumeImageIntent } from "@/lib/line/image-intent";
+import { runAfterJob } from "@/lib/line/after-log";
 import { handleTextCommand } from "@/lib/line/text-commands";
 import { captureException } from "@/lib/sentry";
 import {
@@ -307,25 +308,28 @@ async function handleImage(event: LineEvent) {
       .returning();
 
     after(async () => {
-      try {
-        const bytes = await downloadMessageContent(messageId);
-        await processExerciseImageJob({
-          exerciseLogId: log.id,
-          lineUserId,
-          imageBytes: bytes,
-        });
-        await trackEvent("exercise_logged", { userId: user.id, groupId: group.groupId });
-      } catch (e) {
-        console.error("exercise image after() failed", e instanceof Error ? e.message : e);
-        await captureException(e, { route: "line.exercise.after" });
+      await runAfterJob("exercise", log.id, async () => {
         try {
-          await pushMessage(lineUserId, [
-            { type: "text", text: "วิเคราะห์รูปออกกำลังไม่สำเร็จ — ลองใหม่อีกครั้ง" },
-          ]);
-        } catch {
-          /* ignore */
+          const bytes = await downloadMessageContent(messageId);
+          await processExerciseImageJob({
+            exerciseLogId: log.id,
+            lineUserId,
+            imageBytes: bytes,
+          });
+          await trackEvent("exercise_logged", { userId: user.id, groupId: group.groupId });
+        } catch (e) {
+          console.error("exercise image after() failed", e instanceof Error ? e.message : e);
+          await captureException(e, { route: "line.exercise.after" });
+          try {
+            await pushMessage(lineUserId, [
+              { type: "text", text: "วิเคราะห์รูปออกกำลังไม่สำเร็จ — ลองใหม่อีกครั้ง" },
+            ]);
+          } catch {
+            /* ignore */
+          }
+          throw e;
         }
-      }
+      });
     });
     return;
   }
@@ -346,26 +350,29 @@ async function handleImage(event: LineEvent) {
     .returning();
 
   after(async () => {
-    try {
-      const bytes = await downloadMessageContent(messageId);
-      await processFoodImageJob({
-        foodLogId: log.id,
-        lineUserId,
-        imageBytes: bytes,
-        replyMode: "dm_only",
-      });
-      await trackEvent("food_logged", { userId: user.id, groupId: group.groupId });
-    } catch (e) {
-      console.error("food dm image after() failed", e instanceof Error ? e.message : e);
-      await captureException(e, { route: "line.image.dm.after" });
+    await runAfterJob("food", log.id, async () => {
       try {
-        await pushMessage(lineUserId, [
-          { type: "text", text: "วิเคราะห์รูปไม่สำเร็จ — ลองส่งรูปใหม่อีกครั้ง" },
-        ]);
-      } catch {
-        /* ignore */
+        const bytes = await downloadMessageContent(messageId);
+        await processFoodImageJob({
+          foodLogId: log.id,
+          lineUserId,
+          imageBytes: bytes,
+          replyMode: "dm_only",
+        });
+        await trackEvent("food_logged", { userId: user.id, groupId: group.groupId });
+      } catch (e) {
+        console.error("food dm image after() failed", e instanceof Error ? e.message : e);
+        await captureException(e, { route: "line.image.dm.after" });
+        try {
+          await pushMessage(lineUserId, [
+            { type: "text", text: "วิเคราะห์รูปไม่สำเร็จ — ลองส่งรูปใหม่อีกครั้ง" },
+          ]);
+        } catch {
+          /* ignore */
+        }
+        throw e;
       }
-    }
+    });
   });
 }
 

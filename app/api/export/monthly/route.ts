@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { trackEvent } from "@/lib/analytics";
 import { getDb } from "@/lib/db/client";
 import { foodLogs, habitLogs, weightLogs } from "@/lib/db/schema";
-import { bangkokGeneratedLabel, renderMonthlyPdfBuffer } from "@/lib/export/render-monthly-pdf";
+import { bangkokGeneratedLabel } from "@/lib/export/bangkok-label";
 import type { MonthlyReportLocale } from "@/lib/export/monthly-pdf";
 import { apiErrorResponse } from "@/lib/api/http";
 import { requireLineUser } from "@/lib/line/auth";
@@ -131,6 +131,7 @@ export async function POST(req: Request) {
       });
     }
 
+    const { renderMonthlyPdfBuffer } = await import("@/lib/export/render-monthly-pdf");
     const pdfBuffer = await renderMonthlyPdfBuffer({
       locale,
       year,
