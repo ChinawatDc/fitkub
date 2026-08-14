@@ -57,6 +57,7 @@ export type LineMessage =
     };
 
 export {
+  adminOpenButtonsMessage,
   dailyPlanFlexMessage,
   dmOnboardingButtonsMessage,
   exerciseAnalysisFlexMessage,

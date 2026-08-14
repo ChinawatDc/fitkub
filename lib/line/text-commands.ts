@@ -7,7 +7,9 @@ import {
   parseHabitCommand,
   upsertHabitLog,
 } from "@/lib/habits";
+import { isAdminUserId } from "@/lib/admin";
 import {
+  adminOpenButtonsMessage,
   dmOnboardingButtonsMessage,
   menuQuickReplyMessage,
   pushMessage,
@@ -62,6 +64,18 @@ export async function handleTextCommand(event: LineTextEvent) {
 
   const user = await upsertUserByLineId({ lineUserId });
   const db = getDb();
+
+  if (text === "/แอดมิน" || text === "/admin") {
+    const ok = await isAdminUserId(user.id);
+    if (!ok) {
+      await replyMessage(replyToken, [
+        { type: "text", text: "ไม่มีสิทธิ์แอดมิน" },
+      ]);
+      return;
+    }
+    await replyMessage(replyToken, [adminOpenButtonsMessage()]);
+    return;
+  }
 
   if (text === "/ออกกำลังรูป") {
     const groups = await listActiveGroupsForUser(user.id);

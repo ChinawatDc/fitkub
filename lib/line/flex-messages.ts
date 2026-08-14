@@ -204,6 +204,16 @@ export function dmOnboardingButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexM
   );
 }
 
+/** DM-only shortcut for users with users.is_admin. */
+export function adminOpenButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
+  return bubble(
+    "แอดมิน FitKub",
+    "เปิดหลังบ้าน",
+    "เปิดหน้าแอดมินใน LIFF — จัดการกลุ่ม ผู้ใช้ สลิป และ cron",
+    [{ type: "uri", label: "เปิดแอดมิน", uri: `${baseUrl}/liff/admin` }],
+  );
+}
+
 const mealLabel: Record<string, string> = {
   breakfast: "เช้า",
   lunch: "กลางวัน",
