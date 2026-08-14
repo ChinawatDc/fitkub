@@ -1,0 +1,13 @@
+process.env.DATABASE_URL ||= "postgres://fitkub:fitkub@localhost:5432/fitkub";
+process.env.LINE_CHANNEL_ACCESS_TOKEN ||= "test-line-token";
+process.env.LINE_CHANNEL_SECRET ||= "test-line-secret";
+process.env.LINE_LOGIN_CHANNEL_ID ||= "1234567890";
+process.env.LIFF_ID ||= "1234567890-abcdefgh";
+process.env.NEXT_PUBLIC_LIFF_ID ||= "1234567890-abcdefgh";
+process.env.NEXT_PUBLIC_APP_URL ||= "https://fitkub.test";
+process.env.CRON_SECRET ||= "test-cron-secret";
+process.env.R2_ACCOUNT_ID ||= "acct";
+process.env.R2_ACCESS_KEY_ID ||= "key";
+process.env.R2_SECRET_ACCESS_KEY ||= "secret";
+process.env.R2_BUCKET_NAME ||= "bucket";
+process.env.NODE_ENV ||= "test";

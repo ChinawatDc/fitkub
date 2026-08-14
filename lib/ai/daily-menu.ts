@@ -16,7 +16,7 @@ const workoutSchema = z.object({
   detail: z.string(),
 });
 
-const llmPlanSchema = z.object({
+export const llmPlanSchema = z.object({
   meals: z.array(mealSchema).min(1),
   workouts: z.array(workoutSchema).default([]),
 });
@@ -27,7 +27,7 @@ export type DailyMenuLlmInput = PlanEngineInput & {
   fallback: SuggestedPlanPayload;
 };
 
-function parseJson(text: string) {
+export function parseJson(text: string) {
   const jsonMatch = text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) throw new Error("no JSON");
   return JSON.parse(jsonMatch[0]) as unknown;
