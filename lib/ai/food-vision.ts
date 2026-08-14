@@ -3,7 +3,7 @@ import { getAnthropicClient, getOpenAIClient, resolveLlmProvider } from "@/lib/a
 
 export const foodVisionSchema = z.object({
   food_name: z.string(),
-  meal_type_guess: z.enum(["breakfast", "lunch", "dinner", "snack"]),
+  meal_type_guess: z.enum(["breakfast", "lunch", "dinner", "snack"]).optional().default("snack"),
   estimated_calories: z.number(),
   protein_g: z.number(),
   carbs_g: z.number(),
@@ -18,11 +18,13 @@ const SYSTEM = `You are a nutrition estimator for Thai and international meals.
 Estimate from a food photo. Return JSON only, no markdown.
 Be conservative with portions when unsure. Values are estimates.
 food_name and notes MUST be written in Thai (ภาษาไทย) — everyday Thai dish names, e.g. "ข้าวผัดกุ้ง", not English.
-meal_type_guess and confidence stay English enums as specified.`;
+Do not infer meal from the dish. meal_type_guess may be any enum; the app overwrites it from send time.
+confidence stays an English enum as specified.`;
 
 const USER_PROMPT = `ประมาณโภชนาการจากรูปนี้ ตอบเป็น JSON เท่านั้น:
-{"food_name":"ชื่ออาหารภาษาไทย","meal_type_guess":"breakfast|lunch|dinner|snack","estimated_calories":number,"protein_g":number,"carbs_g":number,"fat_g":number,"confidence":"low|medium|high","notes":"หมายเหตุภาษาไทย"}
-food_name และ notes ต้องเป็นภาษาไทย`;
+{"food_name":"ชื่ออาหารภาษาไทย","meal_type_guess":"snack","estimated_calories":number,"protein_g":number,"carbs_g":number,"fat_g":number,"confidence":"low|medium|high","notes":"หมายเหตุภาษาไทย"}
+food_name และ notes ต้องเป็นภาษาไทย
+อย่าเดามื้อจากชนิดอาหาร — ใส่ meal_type_guess เป็น snack ได้`;
 
 function parseVisionText(text: string): { parsed: FoodVisionResult; raw: unknown } {
   const jsonMatch = text.match(/\{[\s\S]*\}/);

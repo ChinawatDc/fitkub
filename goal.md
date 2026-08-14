@@ -27,6 +27,7 @@
 | Plans tab + group/DM privacy ship | docs/02-v0.1.x-stabilize/group-vs-dm-privacy.md | 2026-08-13 |
 | DM food + exercise vision + `/เมนู` Quick Reply | migration `0005_exercise_logs` | 2026-08-13 |
 | REMEDIATION P1 (docs privacy, Zod APIs, DM fail honesty, expire/cron, slim payloads) | REMEDIATION.md P1 | 2026-08-14 |
+| มื้ออาหารจากเวลาไทย ไม่เดาจากรูป | `lib/food/meal-from-time.ts` | 2026-08-14 |
 | Deploy production URL | _(ใส่หลัง vercel --prod)_ | |
 | E2E กลุ่มทดสอบ | _(ติ๊กใน docs/DEPLOY.md + docs/05-test-uat)_ | |
 | Go-live กลุ่มคู่ | | |

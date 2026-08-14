@@ -18,7 +18,7 @@ const mealLabel: Record<string, string> = {
   breakfast: "เช้า",
   lunch: "กลางวัน",
   dinner: "เย็น",
-  snack: "ของว่าง",
+  snack: "ดึก / ของว่าง",
   other: "อื่นๆ",
 };
 
