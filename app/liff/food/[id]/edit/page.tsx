@@ -142,7 +142,10 @@ export default function FoodEditPage() {
   return (
     <main className="flex flex-col gap-6 py-6">
       <div className="flex flex-col gap-3">
-        <PageHeader title="แก้ไขค่าประมาณการ" subtitle="ปรับให้ตรงมื้อจริงแล้วกดยืนยัน" />
+        <PageHeader
+          title="แก้ไขค่าประมาณการ"
+          subtitle="มื้อตั้งจากเวลาที่ส่งรูป (ไทย) — ปรับให้ตรงจริงแล้วกดยืนยัน"
+        />
         <Badge variant="estimate">ประมาณการจาก AI</Badge>
       </div>
 
@@ -172,7 +175,7 @@ export default function FoodEditPage() {
             <option value="breakfast">เช้า</option>
             <option value="lunch">กลางวัน</option>
             <option value="dinner">เย็น</option>
-            <option value="snack">ของว่าง</option>
+            <option value="snack">ดึก / ของว่าง</option>
           </Select>
         </div>
         <div>
