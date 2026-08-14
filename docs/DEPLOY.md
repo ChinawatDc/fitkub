@@ -29,6 +29,7 @@ vercel link
 # ใส่ env ทุกตัวจาก .env.example (admin ใช้ users.is_admin ไม่ใช่ env)
 vercel --prod
 ```
+- [ ] **Production branch = `prod`** (อย่าชี้ Production ที่ `main` เป็นที่ push งานวันต่อวัน) — Preview จาก `develop`
 - [ ] ตั้ง `NEXT_PUBLIC_APP_URL=https://fitkub.vercel.app`
 - [ ] ตั้ง `NEXT_PUBLIC_BILLING_PROMPTPAY` / `NEXT_PUBLIC_BILLING_BANK_TEXT` / `NEXT_PUBLIC_BILLING_CONTACT_LINE` สำหรับ `/liff/billing` (โอนมือ + อัปโหลดสลิป; Admin แท็บ Slips อนุมัติแผน)
 - [ ] รัน migrate รวม `0009_payment_slips`

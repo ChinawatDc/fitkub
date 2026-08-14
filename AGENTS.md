@@ -74,6 +74,7 @@ drizzle/             # migrations
 - ทดสอบกับ LINE group ทดสอบก่อนใช้จริง
 
 ## Working Style
+- Git: ทำงานบน `feature/*` จาก `develop` — ห้าม commit/push `main` หรือ `prod` ถ้ายังไม่ bump เวอร์ชัน + tag (`docs/BRANCHING.md`)
 - ตาม `flow.md` § Implementation Order ทีละขั้น
 - จบแต่ละขั้น: สรุป what changed / what remains / risks
 - ถ้าต้องเลือก design: เลือกแบบ production-safe ที่ง่ายสุด แล้วไปต่อ

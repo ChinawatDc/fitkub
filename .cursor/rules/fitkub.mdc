@@ -11,3 +11,4 @@ alwaysApply: true
 - บังคับ: LINE signature verify, cron secret, group verify expiry + leave, R2 private
 - ข้อความโภชนาการจาก AI = ประมาณการเสมอ และต้องมีทางแก้ไขผ่าน LIFF
 - จบรอบงาน: อัปเดต checklist ใน `goal.md`
+- Git: ห้ามพัฒนาบน `main`/`prod` — ดู `.cursor/rules/git-branching.mdc` และ `docs/BRANCHING.md`

@@ -1,0 +1,27 @@
+---
+description: Git branching — never develop on main; require SemVer + tag before production
+alwaysApply: true
+---
+
+# FitKub Git Branching
+
+รายละเอียดเต็ม: `docs/BRANCHING.md`
+
+## ห้าม
+- ห้าม checkout `main` หรือ `prod` แล้วแก้โค้ด / commit
+- ห้าม `git push origin main` หรือ `git push origin prod` ยกเว้นผู้ใช้สั่งชัดว่า **ปล่อย production** และระบุเวอร์ชัน (เช่น `1.2.0`)
+- ถ้าผู้ใช้บอกแค่ “commit + push” ขณะอยู่ `main`/`prod` → **อย่า push สาขานั้น**; ย้ายงานไป `feature/...` จาก `develop` แล้วเตือน
+- ห้ามรวมโค้ดเข้า `main`/`prod` ถ้ายังไม่ bump `package.json` `version` (SemVer) และยังไม่มีแผนติด annotated tag `vX.Y.Z` บน commit ที่ปล่อย
+
+## งานใหม่
+1. `git fetch origin`
+2. อัปเดต `develop` แล้วแตก `feature/<ชื่อสั้น>`
+3. commit บน feature; push `-u origin HEAD`; PR เข้า `develop` (ไม่เข้า `main`)
+
+## ปล่อย production
+1. ตัด `release/x.y.z` จาก `develop`
+2. bump `package.json` version
+3. promote `uat` → `prod`; ให้ `main` ตรง `prod`
+4. `git tag -a vX.Y.Z -m "FitKub vX.Y.Z"` และ `git push origin vX.Y.Z`
+
+ห้าม rebase/force-push สาขาที่ push แล้ว เว้นแต่ผู้ใช้สั่งชัด
