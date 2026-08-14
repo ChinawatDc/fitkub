@@ -1,10 +1,23 @@
+import { sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { getDb } from "@/lib/db/client";
 import { env } from "@/lib/env";
 
 export const runtime = "nodejs";
 
 function present(name: string) {
   return Boolean(process.env[name]?.trim());
+}
+
+async function pingDatabase(): Promise<boolean> {
+  if (!present("DATABASE_URL")) return false;
+  try {
+    const db = getDb();
+    await db.execute(sql`select 1`);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function GET() {
@@ -20,8 +33,11 @@ export async function GET() {
     }
   }
 
+  const database = await pingDatabase();
+
   const checks = {
     databaseUrl: present("DATABASE_URL"),
+    database,
     lineSecret: present("LINE_CHANNEL_SECRET"),
     lineToken: present("LINE_CHANNEL_ACCESS_TOKEN"),
     liffId: present("LIFF_ID") || present("NEXT_PUBLIC_LIFF_ID"),
@@ -39,6 +55,7 @@ export async function GET() {
   };
   const requiredOk =
     checks.databaseUrl &&
+    checks.database &&
     checks.lineSecret &&
     checks.lineToken &&
     checks.liffId &&

@@ -61,22 +61,18 @@ export function useDashboardHome() {
     async function load() {
       setLoading(true);
       try {
-        const headers = authHeaders();
-        const [summaryRes, profileRes] = await Promise.all([
-          fetchAuthed("/api/dashboard/summary", { headers }, authHeaders, reLogin),
-          fetchAuthed("/api/profile", { headers }, authHeaders, reLogin),
-        ]);
-        if (!summaryRes || !profileRes) return;
-
-        const [summaryData, profileData] = await Promise.all([
-          summaryRes.json(),
-          profileRes.json(),
-        ]);
-        if (!summaryRes.ok) throw new Error(summaryData.error || "load summary failed");
-        if (!profileRes.ok) throw new Error(profileData.error || "load profile failed");
+        const res = await fetchAuthed(
+          "/api/dashboard/home",
+          { headers: authHeaders() },
+          authHeaders,
+          reLogin,
+        );
+        if (!res) return;
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "load home failed");
         if (!cancelled) {
-          setSummary(summaryData);
-          setProfile(profileData.profile ?? null);
+          setSummary(data);
+          setProfile(data.profile ?? null);
           setError(null);
         }
       } catch (e) {

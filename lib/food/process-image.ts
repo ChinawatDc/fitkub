@@ -3,6 +3,7 @@ import { analyzeFoodImage } from "@/lib/ai/food-vision";
 import { getDb } from "@/lib/db/client";
 import { foodLogs, notificationLogs } from "@/lib/db/schema";
 import { mealTypeFromLocalTime } from "@/lib/food/meal-from-time";
+import { prepareImageForVision } from "@/lib/image/prepare-for-vision";
 import { foodAnalysisFlexMessage, pushMessage } from "@/lib/line/client";
 import { foodImageKey, getPresignedGetUrl, uploadPrivateObject } from "@/lib/r2/client";
 import { getAppBaseUrl } from "@/lib/utils";
@@ -25,8 +26,9 @@ export async function processFoodImageJob(input: {
   });
   if (!log) return;
 
+  const prepared = await prepareImageForVision(input.imageBytes, input.contentType);
   const key = foodImageKey(log.userId, log.id, "jpg");
-  await uploadPrivateObject(key, input.imageBytes, input.contentType || "image/jpeg");
+  await uploadPrivateObject(key, prepared.bytes, prepared.contentType);
 
   await db
     .update(foodLogs)
@@ -40,19 +42,10 @@ export async function processFoodImageJob(input: {
     console.error("presign food image failed", e instanceof Error ? e.message : e);
   }
 
-  const mediaType =
-    input.contentType === "image/png"
-      ? "image/png"
-      : input.contentType === "image/webp"
-        ? "image/webp"
-        : input.contentType === "image/gif"
-          ? "image/gif"
-          : "image/jpeg";
-
   const editUrl = `${getAppBaseUrl()}/liff/food/${log.id}/edit`;
 
   try {
-    const { parsed, raw } = await analyzeFoodImage(input.imageBytes, mediaType);
+    const { parsed, raw } = await analyzeFoodImage(prepared.bytes, prepared.contentType);
     const mealType = mealTypeFromLocalTime(log.loggedAt ?? new Date());
     await db
       .update(foodLogs)

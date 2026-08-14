@@ -1,13 +1,18 @@
-import Stripe from "stripe";
+import type Stripe from "stripe";
 import { env } from "@/lib/env";
 
-export function getStripe(): Stripe | null {
+let cached: Stripe | null | undefined;
+
+export async function getStripe(): Promise<Stripe | null> {
   if (!env.stripeSecretKey) return null;
-  return new Stripe(env.stripeSecretKey);
+  if (cached !== undefined) return cached;
+  const { default: StripeCtor } = await import("stripe");
+  cached = new StripeCtor(env.stripeSecretKey);
+  return cached;
 }
 
-export function requireStripe(): Stripe {
-  const stripe = getStripe();
+export async function requireStripe(): Promise<Stripe> {
+  const stripe = await getStripe();
   if (!stripe) throw new Error("Missing STRIPE_SECRET_KEY");
   return stripe;
 }

@@ -337,13 +337,34 @@ export async function sumExerciseCaloriesToday(userId: string) {
 
 export async function getDayCalorieSummary(userId: string, isoDate = bangkokDateString()) {
   const db = getDb();
-  const [eaten, burned, plan] = await Promise.all([
-    sumCaloriesForDate(userId, isoDate),
-    sumExerciseCaloriesForDate(userId, isoDate),
-    db.query.dailyPlans.findFirst({
-      where: and(eq(dailyPlans.userId, userId), eq(dailyPlans.planDate, isoDate)),
-    }),
-  ]);
+  const start = new Date(`${isoDate}T00:00:00+07:00`);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  const result = await db.execute(sql`
+    SELECT
+      coalesce((
+        SELECT sum(calories)
+        FROM food_logs
+        WHERE user_id = ${userId}::uuid
+          AND logged_at >= ${start}
+          AND logged_at < ${end}
+          AND deleted_at IS NULL
+      ), 0)::text AS eaten,
+      coalesce((
+        SELECT sum(calories_burned)
+        FROM exercise_logs
+        WHERE user_id = ${userId}::uuid
+          AND logged_at >= ${start}
+          AND logged_at < ${end}
+          AND deleted_at IS NULL
+      ), 0)::text AS burned
+  `);
+  const rows = Array.isArray(result) ? result : (result as { rows?: Array<{ eaten?: string; burned?: string }> }).rows;
+  const agg = rows?.[0];
+  const eaten = Number(agg?.eaten || 0);
+  const burned = Number(agg?.burned || 0);
+  const plan = await db.query.dailyPlans.findFirst({
+    where: and(eq(dailyPlans.userId, userId), eq(dailyPlans.planDate, isoDate)),
+  });
   const budget = plan?.calorieBudget != null ? Number(plan.calorieBudget) : null;
   const net = eaten - burned;
   const remaining = budget != null ? budget - eaten + burned : null;

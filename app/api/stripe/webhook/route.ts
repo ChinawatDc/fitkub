@@ -91,7 +91,7 @@ async function applyFree(groupId: string, sub?: Stripe.Subscription | null) {
 }
 
 export async function POST(req: Request) {
-  const stripe = getStripe();
+  const stripe = await getStripe();
   const secret = stripeWebhookSecret();
   if (!stripe || !secret) {
     return NextResponse.json({ error: "Stripe webhook not configured" }, { status: 503 });
