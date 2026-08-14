@@ -154,28 +154,38 @@ export function verifyButtonsMessage(text: string, verifyUrl: string): LineFlexM
   );
 }
 
-export function welcomeMemberButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
+export function welcomeMemberButtonsMessage(
+  groupDbId: string,
+  baseUrl = getAppBaseUrl(),
+): LineFlexMessage {
   const addFriend =
     env.lineOaAddFriendUrl || `${baseUrl}/liff/onboarding`;
+  const joinUrl = `${baseUrl}/liff/verify?group_id=${groupDbId}`;
   return bubble(
     "ยินดีต้อนรับ FitKub",
     "ตั้งค่าในแชทส่วนตัว",
-    "ยินดีต้อนรับ!\nเพิ่มเพื่อน FitKub แล้วเปิดแชทส่วนตัวเพื่อตั้งโปรไฟล์และรับแผน (ไม่โชว์ข้อมูลส่วนตัวในกลุ่ม)",
+    "ยินดีต้อนรับ!\n1) กดเข้าร่วมกลุ่ม (ผูกบัญชี)\n2) เพิ่มเพื่อน FitKub\n3) ตั้งโปรไฟล์ในแชทส่วนตัว — แล้วค่อยส่งรูปอาหารในแชทส่วนตัว",
     [
+      { type: "uri", label: "เข้าร่วมกลุ่ม", uri: joinUrl },
       { type: "uri", label: "เพิ่มเพื่อน FitKub", uri: addFriend },
       { type: "uri", label: "ตั้งโปรไฟล์", uri: `${baseUrl}/liff/onboarding` },
     ],
   );
 }
 
-export function groupReadyButtonsMessage(baseUrl = getAppBaseUrl()): LineFlexMessage {
+export function groupReadyButtonsMessage(
+  groupDbId: string,
+  baseUrl = getAppBaseUrl(),
+): LineFlexMessage {
   const addFriend =
     env.lineOaAddFriendUrl || `${baseUrl}/liff/onboarding`;
+  const joinUrl = `${baseUrl}/liff/verify?group_id=${groupDbId}`;
   return bubble(
     "กลุ่ม FitKub พร้อมใช้",
     "กลุ่มพร้อมใช้แล้ว",
-    "กลุ่มพร้อมใช้แล้ว!\nสมาชิกแต่ละคนเพิ่มเพื่อนบอท แล้วตั้งโปรไฟล์ในแชทส่วนตัวเพื่อรับแผนเช้า",
+    "กลุ่มพร้อมใช้แล้ว!\nสมาชิกทุกคนกด「เข้าร่วมกลุ่ม」จากนั้นเพิ่มเพื่อนบอทและตั้งโปรไฟล์ในแชทส่วนตัว (ส่งรูปที่แชทส่วนตัว ไม่ใช่ในกลุ่ม)",
     [
+      { type: "uri", label: "เข้าร่วมกลุ่ม", uri: joinUrl },
       { type: "uri", label: "เพิ่มเพื่อน FitKub", uri: addFriend },
       { type: "uri", label: "ตั้งโปรไฟล์", uri: `${baseUrl}/liff/onboarding` },
     ],

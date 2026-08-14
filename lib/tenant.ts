@@ -1,6 +1,8 @@
 import { and, count, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { groupMembers, lineGroups } from "@/lib/db/schema";
+import { getGroupMemberUserIds } from "@/lib/line/client";
+import { upsertUserByLineId } from "@/lib/users";
 
 export const PLAN_IDS = ["free", "go", "plus", "pro"] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
@@ -187,6 +189,67 @@ export async function listActiveGroupsForUser(userId: string) {
 export async function primaryActiveGroupForUser(userId: string) {
   const groups = await listActiveGroupsForUser(userId);
   return groups[0] ?? null;
+}
+
+/** Upsert LINE user and add to group_members if under plan limit. */
+export async function ensureUserInGroup(input: {
+  groupId: string;
+  lineUserId: string;
+  role?: string;
+}): Promise<{ added: boolean; userId: string; skippedReason?: string }> {
+  const user = await upsertUserByLineId({ lineUserId: input.lineUserId });
+  const db = getDb();
+  const existing = await db.query.groupMembers.findFirst({
+    where: and(eq(groupMembers.groupId, input.groupId), eq(groupMembers.userId, user.id)),
+  });
+  if (existing) {
+    return { added: false, userId: user.id };
+  }
+  try {
+    await assertCanAddMember(input.groupId);
+  } catch (e) {
+    return {
+      added: false,
+      userId: user.id,
+      skippedReason: e instanceof TenantError ? e.message : "member limit",
+    };
+  }
+  await db.insert(groupMembers).values({
+    groupId: input.groupId,
+    userId: user.id,
+    role: input.role || "member",
+  });
+  return { added: true, userId: user.id };
+}
+
+/**
+ * Pull current LINE group members into group_members (capped by plan).
+ * Fixes the couple case: person already in the chat never got memberJoined.
+ */
+export async function syncLineGroupMembers(input: {
+  groupId: string;
+  lineGroupId: string;
+}): Promise<{ added: number; skipped: number }> {
+  let lineUserIds: string[] = [];
+  try {
+    lineUserIds = await getGroupMemberUserIds(input.lineGroupId);
+  } catch (e) {
+    console.error("getGroupMemberUserIds failed", e instanceof Error ? e.message : e);
+    return { added: 0, skipped: 0 };
+  }
+
+  let added = 0;
+  let skipped = 0;
+  for (const lineUserId of lineUserIds) {
+    const result = await ensureUserInGroup({
+      groupId: input.groupId,
+      lineUserId,
+      role: "member",
+    });
+    if (result.added) added += 1;
+    else if (result.skippedReason) skipped += 1;
+  }
+  return { added, skipped };
 }
 
 export async function assertCanAddMember(groupId: string) {

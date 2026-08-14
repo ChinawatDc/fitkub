@@ -23,6 +23,7 @@ import { consumeImageIntent } from "@/lib/line/image-intent";
 import { handleTextCommand } from "@/lib/line/text-commands";
 import { captureException } from "@/lib/sentry";
 import {
+  ensureUserInGroup,
   entitlementBlockReason,
   exerciseUploadBlockReason,
   listActiveGroupsForUser,
@@ -182,7 +183,21 @@ async function handleMemberJoined(event: LineEvent) {
   });
   if (!group || group.status !== "active") return;
 
-  const msg = welcomeMemberButtonsMessage();
+  const joinedIds =
+    event.joined?.members?.map((m) => m.userId).filter((id): id is string => Boolean(id)) || [];
+  for (const lineUserId of joinedIds) {
+    try {
+      await ensureUserInGroup({
+        groupId: group.id,
+        lineUserId,
+        role: "member",
+      });
+    } catch (e) {
+      console.error("ensureUserInGroup on memberJoined failed", lineUserId, e);
+    }
+  }
+
+  const msg = welcomeMemberButtonsMessage(group.id);
   if (event.replyToken) {
     await replyMessage(event.replyToken, [msg]);
   } else {
@@ -248,7 +263,11 @@ async function handleImage(event: LineEvent) {
       await replyMessage(replyToken, [
         {
           type: "text",
-          text: "ยังไม่มีกลุ่ม FitKub ที่ active — เชิญบอทเข้ากลุ่มแล้วกดยืนยันก่อนส่งรูป",
+          text: [
+            "บัญชียังไม่ได้ผูกกับกลุ่ม FitKub",
+            "กลับไปที่กลุ่ม LINE → กดปุ่ม「เข้าร่วมกลุ่ม」ในข้อความจากบอท",
+            "หรือให้คนที่ยืนยันกลุ่มส่งลิงก์ยืนยันให้ แล้วค่อยส่งรูปในแชทส่วนตัวอีกครั้ง",
+          ].join("\n"),
         },
       ]);
     }

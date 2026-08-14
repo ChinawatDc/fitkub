@@ -94,6 +94,22 @@ export async function getGroupSummary(groupId: string): Promise<{
   return lineFetch(`/group/${encodeURIComponent(groupId)}/summary`);
 }
 
+/** LINE group member user IDs (paginated). Bot must be in the group. */
+export async function getGroupMemberUserIds(lineGroupId: string): Promise<string[]> {
+  const ids: string[] = [];
+  let start: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const q = start ? `?start=${encodeURIComponent(start)}` : "";
+    const data = (await lineFetch(
+      `/group/${encodeURIComponent(lineGroupId)}/members/ids${q}`,
+    )) as { memberIds?: string[]; next?: string };
+    ids.push(...(data.memberIds || []));
+    if (!data.next) break;
+    start = data.next;
+  }
+  return ids;
+}
+
 export async function downloadMessageContent(
   messageId: string,
   opts?: { maxBytes?: number },

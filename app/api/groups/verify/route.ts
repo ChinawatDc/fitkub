@@ -6,7 +6,7 @@ import { groupMembers, lineGroups } from "@/lib/db/schema";
 import { LineAuthError, lineAuthErrorResponse, requireLineUser } from "@/lib/line/auth";
 import { groupReadyButtonsMessage, pushMessage } from "@/lib/line/client";
 import { captureException } from "@/lib/sentry";
-import { assertCanAddMember, TenantError } from "@/lib/tenant";
+import { assertCanAddMember, syncLineGroupMembers, TenantError } from "@/lib/tenant";
 
 export async function POST(req: Request) {
   try {
@@ -58,11 +58,24 @@ export async function POST(req: Request) {
         .where(eq(lineGroups.id, group.id));
     }
 
+    // Always sync LINE roster → group_members (couple already in chat; recovery if someone re-opens join link).
+    try {
+      await syncLineGroupMembers({
+        groupId: group.id,
+        lineGroupId: group.lineGroupId,
+      });
+    } catch (e) {
+      console.error(
+        "syncLineGroupMembers after verify failed",
+        e instanceof Error ? e.message : e,
+      );
+    }
+
     await trackEvent("group_verified", { userId: user.id, groupId: group.id });
 
     if (wasPending) {
       try {
-        await pushMessage(group.lineGroupId, [groupReadyButtonsMessage()]);
+        await pushMessage(group.lineGroupId, [groupReadyButtonsMessage(group.id)]);
       } catch (e) {
         console.error("post-verify push failed", e instanceof Error ? e.message : e);
       }
