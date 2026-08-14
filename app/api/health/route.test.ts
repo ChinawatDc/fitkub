@@ -5,6 +5,11 @@ vi.mock("@/lib/stripe", () => ({
   getStripe: vi.fn(async () => null),
   stripeWebhookSecret: vi.fn(() => ""),
 }));
+vi.mock("@/lib/db/client", () => ({
+  getDb: () => ({
+    execute: vi.fn(async () => ({ rows: [{ "?column?": 1 }] })),
+  }),
+}));
 
 describe("GET /api/health", () => {
   it("reports env checks without requiring production", async () => {
@@ -13,5 +18,6 @@ describe("GET /api/health", () => {
     const body = await res.json();
     expect(body.checks.cronSecret).toBe(true);
     expect(body.checks.lineSecret).toBe(true);
+    expect(body.checks.database).toBe(true);
   });
 });

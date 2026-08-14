@@ -89,10 +89,12 @@ flowchart TB
 | Agent ควรทำอะไร? | อย่าเปิด P3 / ฟีเจอร์ใหม่; ช่วย deploy checklist หรือแก้บั๊กจาก e2e เมื่อมีหลักฐาน |
 
 ### ค้าง human (ไม่ใช่โค้ด remediation)
-- [ ] Neon + migrate/`db:push` (รวม idempotency + indexes)  
-- [ ] R2 private + LINE + Vision key + `CRON_SECRET` บน Vercel  
-- [ ] Promote admin คนแรกผ่าน LIFF admin / DB (`is_admin`)  
-- [ ] Smoke cron daily-plan ด้วย Bearer  
+- [ ] Neon + migrate/`db:push` (รวม idempotency + indexes)
+- [ ] ใช้ `DATABASE_URL` แบบ **pooled** (`-pooler`) บน Vercel; ยืด autosuspend / region ใกล้ Vercel
+- [ ] UptimeRobot (ฟรี) ยิง `GET /api/health` ทุก 5 นาที เพื่อกัน Neon นอน — **อย่าเพิ่ม Vercel cron** (Hobby มี 3 ตัวใน `vercel.json` แล้ว)
+- [ ] R2 private + LINE + Vision key + `CRON_SECRET` บน Vercel
+- [ ] Promote admin คนแรกผ่าน LIFF admin / DB (`is_admin`)
+- [ ] Smoke cron daily-plan ด้วย Bearer
 - [ ] E2E กลุ่มทดสอบ + Evidence ใน `goal.md`  
 
 ---
@@ -226,6 +228,7 @@ flowchart TB
 |-----|--------|-------------|--------|------|
 | 1 | 2026-08-14 | `ca7a0ef` | P0-A1–A4, P0-B1–B4, P1-*, P2-1–12 | Admin=`users.is_admin`; migrations 0007+0008 |
 | 2 | 2026-08-14 | refresh audit | — | ยืนยันบน `main`: ไม่มี P0/P1 ค้าง; บล็อก = human deploy/e2e |
+| 3 | 2026-08-14 | `feature/neon-pool-perf` | Neon WS Pool | Pool max 1; bootstrap `/api/dashboard/home`; health `select 1`; UptimeRobot 5 นาที |
 
 ---
 

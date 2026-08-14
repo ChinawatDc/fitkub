@@ -120,6 +120,7 @@ import { POST as exUpload } from "@/app/api/exercise-logs/upload/route";
 import { GET as plansGet } from "@/app/api/plans/route";
 import { GET as planDateGet } from "@/app/api/plans/[date]/route";
 import { GET as dashGet } from "@/app/api/dashboard/summary/route";
+import { GET as dashHomeGet } from "@/app/api/dashboard/home/route";
 import { GET as prefsGet, PUT as prefsPut } from "@/app/api/notification-prefs/route";
 import { POST as verifyPost } from "@/app/api/groups/verify/route";
 import { POST as exportPost } from "@/app/api/export/monthly/route";
@@ -325,6 +326,7 @@ describe("LINE-auth API routes", () => {
       return chain as never;
     });
     expect((await dashGet(jsonReq("https://fitkub.test/api/dashboard/summary"))).status).toBe(200);
+    expect((await dashHomeGet(jsonReq("https://fitkub.test/api/dashboard/home"))).status).toBe(200);
   });
 
   it("notification prefs 400 / 200", async () => {
