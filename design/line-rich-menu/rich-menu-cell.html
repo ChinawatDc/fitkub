@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
   <meta charset="utf-8" />
-  <title>FitKub rich menu cell — solid</title>
+  <title>FitKub rich menu cell — premium solid</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Mali:wght@700&family=Sarabun:wght@600&display=swap" rel="stylesheet" />
@@ -10,24 +10,73 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 833px; height: 843px; overflow: hidden; }
     .cell {
-      width: 833px; height: 843px;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      gap: 36px; background: #047857;
-      font-family: "Sarabun", sans-serif; color: #fff;
+      position: relative;
+      overflow: hidden;
+      width: 833px;
+      height: 843px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 34px;
+      font-family: "Sarabun", sans-serif;
+      color: #fff;
+      background: linear-gradient(160deg, #047857 0%, #065f46 100%);
     }
-    .cell.camera { background: #065f46; }
-    .cell.weight { background: #0f766e; }
+    .cell::before {
+      content: "";
+      position: absolute;
+      width: 420px;
+      height: 420px;
+      border-radius: 50%;
+      right: -140px;
+      top: -160px;
+      background: rgba(255, 255, 255, 0.06);
+      pointer-events: none;
+    }
+    .cell.camera { background: linear-gradient(160deg, #065f46 0%, #064e3b 100%); }
+    .cell.weight { background: linear-gradient(160deg, #0d9488 0%, #0f766e 100%); }
+    .cell.plan { background: linear-gradient(160deg, #0f766e 0%, #047857 100%); }
+    .cell.exercise { background: linear-gradient(160deg, #059669 0%, #047857 100%); }
+    .cell.app { background: linear-gradient(160deg, #047857 0%, #064e3b 100%); }
     .badge {
-      width: 210px; height: 210px; border-radius: 50%;
-      display: grid; place-items: center; background: #fff;
-      box-shadow: 0 10px 0 rgba(0,0,0,.12);
+      position: relative;
+      z-index: 1;
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #fff;
+      box-shadow: 0 14px 0 rgba(0,0,0,.14), 0 4px 18px rgba(0,0,0,.12);
     }
-    .cell.camera .badge { background: #fdeee6; }
-    .cell.weight .badge { background: #ecfdf5; }
-    .label { font-family: "Mali", sans-serif; font-weight: 700; font-size: 58px; }
-    .sub { margin-top: -18px; font-size: 30px; font-weight: 600; color: rgba(255,255,255,.82); }
-    svg { width: 108px; height: 108px; stroke: #047857; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .cell.camera .badge { background: linear-gradient(160deg, #fff7f2 0%, #fdeee6 100%); }
+    .cell.weight .badge { background: linear-gradient(160deg, #ecfdf5 0%, #d1fae5 100%); }
+    .label {
+      position: relative;
+      z-index: 1;
+      font-family: "Mali", sans-serif;
+      font-weight: 700;
+      font-size: 58px;
+      text-shadow: 0 3px 0 rgba(0,0,0,.14);
+    }
+    .sub {
+      position: relative;
+      z-index: 1;
+      margin-top: -14px;
+      font-size: 30px;
+      font-weight: 600;
+      color: rgba(255,255,255,.84);
+    }
+    svg {
+      width: 112px;
+      height: 112px;
+      stroke: #047857;
+      fill: none;
+      stroke-width: 2.15;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
     .cell.camera svg { stroke: #9a3412; }
     .cell.weight svg { stroke: #0f766e; }
   </style>
@@ -36,12 +85,42 @@
   <div class="cell" id="root"></div>
   <script>
     const cells = {
-      summary: { cls: "", label: "สรุปวันนี้", sub: "กิน / เผา / net", icon: `<path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>` },
-      plan: { cls: "", label: "แผนวันนี้", sub: "มื้อ + ออกกำลัง", icon: `<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>` },
-      camera: { cls: "camera", label: "ถ่ายอาหาร", sub: "ส่งรูปในแชทนี้", icon: `<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/>` },
-      exercise: { cls: "", label: "ออกกำลัง", sub: "ส่งรูปจอวิ่ง", icon: `<path d="M6.5 6.5a2.5 2.5 0 0 0-2.5 2.5v6a2.5 2.5 0 0 0 5 0V9a2.5 2.5 0 0 0-2.5-2.5Z"/><path d="M17.5 6.5a2.5 2.5 0 0 0-2.5 2.5v6a2.5 2.5 0 0 0 5 0V9a2.5 2.5 0 0 0-2.5-2.5Z"/><path d="M9 12h6"/><path d="M4 9v6M20 9v6"/>` },
-      weight: { cls: "weight", label: "น้ำหนัก", sub: "บันทึก kg", icon: `<path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/>` },
-      app: { cls: "", label: "แอปของฉัน", sub: "แดชบอร์ด", icon: `<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>` },
+      summary: {
+        cls: "summary",
+        label: "สรุปวันนี้",
+        sub: "กิน / เผา / net",
+        icon: `<path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>`,
+      },
+      plan: {
+        cls: "plan",
+        label: "แผนวันนี้",
+        sub: "มื้อ + ออกกำลัง",
+        icon: `<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>`,
+      },
+      camera: {
+        cls: "camera",
+        label: "ถ่ายอาหาร",
+        sub: "ส่งรูปในแชทนี้",
+        icon: `<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/>`,
+      },
+      exercise: {
+        cls: "exercise",
+        label: "ออกกำลัง",
+        sub: "ส่งรูปจอวิ่ง",
+        icon: `<path d="M6.5 6.5a2.5 2.5 0 0 0-2.5 2.5v6a2.5 2.5 0 0 0 5 0V9a2.5 2.5 0 0 0-2.5-2.5Z"/><path d="M17.5 6.5a2.5 2.5 0 0 0-2.5 2.5v6a2.5 2.5 0 0 0 5 0V9a2.5 2.5 0 0 0-2.5-2.5Z"/><path d="M9 12h6"/><path d="M4 9v6M20 9v6"/>`,
+      },
+      weight: {
+        cls: "weight",
+        label: "น้ำหนัก",
+        sub: "บันทึก kg",
+        icon: `<path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/>`,
+      },
+      app: {
+        cls: "app",
+        label: "แอปของฉัน",
+        sub: "แดชบอร์ด",
+        icon: `<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>`,
+      },
     };
     const key = new URLSearchParams(location.search).get("cell") || "summary";
     const c = cells[key] || cells.summary;
