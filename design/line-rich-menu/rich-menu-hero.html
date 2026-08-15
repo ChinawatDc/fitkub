@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>FitKub Rich Menu — hero + 3</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@600;700&family=Sarabun:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 2500px; height: 1686px; overflow: hidden; }
+    .board {
+      width: 2500px;
+      height: 1686px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 843px 843px;
+      font-family: "Sarabun", sans-serif;
+    }
+    .hero {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 64px;
+      padding: 0 120px;
+      background:
+        radial-gradient(ellipse 900px 500px at 18% 30%, rgba(253, 238, 230, 0.35), transparent 55%),
+        linear-gradient(135deg, #065f46 0%, #047857 55%, #0f766e 100%);
+      border-bottom: 4px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+    }
+    .hero-badge {
+      width: 280px;
+      height: 280px;
+      border-radius: 48px;
+      background: #fdeee6;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 18px 0 rgba(0, 0, 0, 0.14);
+      flex-shrink: 0;
+    }
+    .hero-badge svg {
+      width: 140px;
+      height: 140px;
+      stroke: #9a3412;
+      fill: none;
+      stroke-width: 2.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .hero-copy { max-width: 1400px; }
+    .hero-kicker {
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: rgba(255, 255, 255, 0.78);
+      margin-bottom: 18px;
+    }
+    .hero-title {
+      font-family: "Mali", "Sarabun", sans-serif;
+      font-weight: 700;
+      font-size: 96px;
+      line-height: 1.05;
+      margin-bottom: 20px;
+      text-shadow: 0 3px 0 rgba(0, 0, 0, 0.12);
+    }
+    .hero-sub {
+      font-size: 40px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 34px;
+      background: #ecfdf5;
+      border-right: 3px solid rgba(4, 120, 87, 0.16);
+    }
+    .cell:last-child { border-right: none; }
+    .cell:nth-child(2) { background: #f4faf7; }
+    .cell:nth-child(3) { background: #fdeee6; }
+    .cell:nth-child(4) { background: #d1fae5; }
+    .badge {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      background: #047857;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 12px 0 rgba(4, 120, 87, 0.18);
+    }
+    .cell:nth-child(3) .badge { background: #9a3412; }
+    .cell:nth-child(4) .badge { background: #0f766e; }
+    .badge svg {
+      width: 100px;
+      height: 100px;
+      stroke: #fff;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .label {
+      font-family: "Mali", "Sarabun", sans-serif;
+      font-weight: 700;
+      font-size: 56px;
+      color: #1a2e24;
+      text-align: center;
+      line-height: 1.15;
+      max-width: 700px;
+    }
+    .sub {
+      margin-top: -16px;
+      font-size: 30px;
+      font-weight: 600;
+      color: #57534e;
+    }
+  </style>
+</head>
+<body>
+  <div class="board">
+    <div class="hero">
+      <div class="hero-badge">
+        <svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      </div>
+      <div class="hero-copy">
+        <div class="hero-kicker">FITKUB</div>
+        <div class="hero-title">ถ่ายอาหารบันทึกแคลอรี่</div>
+        <div class="hero-sub">แตะเพื่อเปิดกล้อง แล้วส่งรูปในแชทส่วนตัว</div>
+      </div>
+    </div>
+
+    <div class="cell">
+      <div class="badge">
+        <svg viewBox="0 0 24 24"><path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
+      </div>
+      <div class="label">สรุปวันนี้</div>
+      <div class="sub">กิน / เผา / net</div>
+    </div>
+
+    <div class="cell">
+      <div class="badge">
+        <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+      </div>
+      <div class="label">แผนวันนี้</div>
+      <div class="sub">มื้อ + ออกกำลัง</div>
+    </div>
+
+    <div class="cell">
+      <div class="badge">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+      </div>
+      <div class="label">แอปของฉัน</div>
+      <div class="sub">แดชบอร์ด LIFF</div>
+    </div>
+  </div>
+</body>
+</html>

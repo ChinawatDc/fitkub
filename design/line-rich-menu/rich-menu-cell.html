@@ -2,116 +2,52 @@
 <html lang="th">
 <head>
   <meta charset="utf-8" />
-  <title>FitKub rich menu cell</title>
+  <title>FitKub rich menu cell — solid</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@700&family=Sarabun:wght@500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@700&family=Sarabun:wght@600&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 833px; height: 843px; overflow: hidden; }
     .cell {
-      width: 833px;
-      height: 843px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 28px;
-      font-family: "Sarabun", sans-serif;
-      color: #1a2e24;
-      background:
-        radial-gradient(ellipse 700px 420px at 30% 0%, rgba(16, 185, 129, 0.16), transparent 60%),
-        linear-gradient(180deg, #ffffff 0%, #f4faf7 55%, #fdeee6 100%);
+      width: 833px; height: 843px;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 36px; background: #047857;
+      font-family: "Sarabun", sans-serif; color: #fff;
     }
-    .cell.primary {
-      background:
-        radial-gradient(ellipse 700px 420px at 70% 10%, rgba(16, 185, 129, 0.28), transparent 55%),
-        linear-gradient(180deg, #ecfdf5 0%, #f4faf7 60%, #ffffff 100%);
+    .cell.camera { background: #065f46; }
+    .cell.weight { background: #0f766e; }
+    .badge {
+      width: 210px; height: 210px; border-radius: 50%;
+      display: grid; place-items: center; background: #fff;
+      box-shadow: 0 10px 0 rgba(0,0,0,.12);
     }
-    .icon-wrap {
-      width: 168px;
-      height: 168px;
-      border-radius: 40px;
-      display: grid;
-      place-items: center;
-      background: rgba(255, 255, 255, 0.9);
-      box-shadow: 0 16px 40px rgba(4, 120, 87, 0.10);
-      border: 2px solid rgba(4, 120, 87, 0.10);
-    }
-    .cell.primary .icon-wrap {
-      background: #047857;
-      border-color: #047857;
-      box-shadow: 0 20px 48px rgba(4, 120, 87, 0.28);
-    }
-    .cell.primary .icon-wrap svg { stroke: #fff; }
-    .cell.accent .icon-wrap { background: #d1fae5; }
-    .cell.peach .icon-wrap { background: #fdeee6; border-color: rgba(154,52,18,.12); }
-    .label {
-      font-family: "Mali", "Sarabun", sans-serif;
-      font-weight: 700;
-      font-size: 54px;
-      color: #1a2e24;
-    }
-    .cell.primary .label { color: #047857; }
-    .cell.peach .label { color: #9a3412; }
-    .sub { margin-top: -14px; font-size: 28px; font-weight: 500; color: #57534e; }
-    svg {
-      width: 88px; height: 88px; stroke: #047857; fill: none;
-      stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round;
-    }
-    .cell.peach svg { stroke: #9a3412; }
+    .cell.camera .badge { background: #fdeee6; }
+    .cell.weight .badge { background: #ecfdf5; }
+    .label { font-family: "Mali", sans-serif; font-weight: 700; font-size: 58px; }
+    .sub { margin-top: -18px; font-size: 30px; font-weight: 600; color: rgba(255,255,255,.82); }
+    svg { width: 108px; height: 108px; stroke: #047857; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .cell.camera svg { stroke: #9a3412; }
+    .cell.weight svg { stroke: #0f766e; }
   </style>
 </head>
 <body>
   <div class="cell" id="root"></div>
   <script>
     const cells = {
-      summary: {
-        cls: "accent",
-        label: "สรุปวันนี้",
-        sub: "กิน / เผา / net",
-        icon: `<path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>`,
-      },
-      plan: {
-        cls: "",
-        label: "แผนวันนี้",
-        sub: "มื้อ + ออกกำลัง",
-        icon: `<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>`,
-      },
-      camera: {
-        cls: "primary",
-        label: "ถ่ายอาหาร",
-        sub: "ส่งรูปในแชทนี้",
-        icon: `<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/>`,
-      },
-      exercise: {
-        cls: "",
-        label: "ออกกำลัง",
-        sub: "ส่งรูปจอวิ่ง",
-        icon: `<path d="M6.5 6.5a2.5 2.5 0 0 0-2.5 2.5v6a2.5 2.5 0 0 0 5 0V9a2.5 2.5 0 0 0-2.5-2.5Z"/><path d="M17.5 6.5a2.5 2.5 0 0 0-2.5 2.5v6a2.5 2.5 0 0 0 5 0V9a2.5 2.5 0 0 0-2.5-2.5Z"/><path d="M9 12h6"/><path d="M4 9v6M20 9v6"/>`,
-      },
-      weight: {
-        cls: "peach",
-        label: "น้ำหนัก",
-        sub: "บันทึก kg",
-        icon: `<path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/>`,
-      },
-      app: {
-        cls: "accent",
-        label: "แอปของฉัน",
-        sub: "แดชบอร์ด LIFF",
-        icon: `<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>`,
-      },
+      summary: { cls: "", label: "สรุปวันนี้", sub: "กิน / เผา / net", icon: `<path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>` },
+      plan: { cls: "", label: "แผนวันนี้", sub: "มื้อ + ออกกำลัง", icon: `<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>` },
+      camera: { cls: "camera", label: "ถ่ายอาหาร", sub: "ส่งรูปในแชทนี้", icon: `<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/>` },
+      exercise: { cls: "", label: "ออกกำลัง", sub: "ส่งรูปจอวิ่ง", icon: `<path d="M6.5 6.5a2.5 2.5 0 0 0-2.5 2.5v6a2.5 2.5 0 0 0 5 0V9a2.5 2.5 0 0 0-2.5-2.5Z"/><path d="M17.5 6.5a2.5 2.5 0 0 0-2.5 2.5v6a2.5 2.5 0 0 0 5 0V9a2.5 2.5 0 0 0-2.5-2.5Z"/><path d="M9 12h6"/><path d="M4 9v6M20 9v6"/>` },
+      weight: { cls: "weight", label: "น้ำหนัก", sub: "บันทึก kg", icon: `<path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/>` },
+      app: { cls: "", label: "แอปของฉัน", sub: "แดชบอร์ด", icon: `<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>` },
     };
     const key = new URLSearchParams(location.search).get("cell") || "summary";
     const c = cells[key] || cells.summary;
     const root = document.getElementById("root");
     root.className = `cell ${c.cls}`.trim();
-    root.innerHTML = `
-      <div class="icon-wrap"><svg viewBox="0 0 24 24">${c.icon}</svg></div>
-      <div class="label">${c.label}</div>
-      <div class="sub">${c.sub}</div>
-    `;
+    root.innerHTML = `<div class="badge"><svg viewBox="0 0 24 24">${c.icon}</svg></div><div class="label">${c.label}</div><div class="sub">${c.sub}</div>`;
   </script>
 </body>
 </html>
